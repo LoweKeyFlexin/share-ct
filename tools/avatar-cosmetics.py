@@ -74,7 +74,9 @@ def native_recipes(root):
                     'bouquet','scarf','tie','chains','candy-cane-sword','hook-glove']
     allowed = {id:list(standard_codes) for id in ['knight-helmet','diving-helmet','scouter-visor','crash-helmet','switch-cap','mind-crown','joker-hat','katana','greatsword','bokken'] + tintable_ref}
     for id in ['katana','greatsword']: allowed[id] += ['w0','w1','w2']
-    allowed['pirate-hat'] = ['p0','p1','p2']; allowed['madhouse-hat'] = ['m']
+    # Native Pirate Hat offers its named collection and the standard gear colours.
+    allowed['pirate-hat'] = ['p0','p1','p2'] + standard_codes
+    allowed['madhouse-hat'] = ['m']
     return {'skins':skins,'bodySkins':{'puppet-champ':{tokens['madHouse']+'1':{'line':[255,46,62],'edge':[61,134,255],'fill':[6,7,15]}}},
             'reserves':reserves,'gear':gear,'allowedGear':allowed}
 

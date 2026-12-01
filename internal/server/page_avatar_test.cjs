@@ -97,7 +97,8 @@ test('head and back paints use their positional native recipes without coloring 
   assert.deepEqual(look.gearPaint.line,[67,217,255]);
   assert.deepEqual(look.backPaint.line,baked.recipes.gear.t0.line);
   assert.deepEqual(look.fill,baked.fighters.puppet.outfits['2'].palette[0]);
-  assert.equal(bakedLook('3:puppet:2:0:pirate-hat::t0').gearPaint,undefined,'Pirate has only its three named colors');
+  assert.deepEqual(bakedLook('3:puppet:2:0:pirate-hat::t0').gearPaint, baked.recipes.gear.t0);
+  assert.equal(bakedLook('3:puppet:2:0:pirate-hat::w0').gearPaint, undefined, 'weapon-only colors stay limited to weapons');
   assert.equal(bakedLook('3:puppet:2:0:pirate-hat::p9').gearPaint,undefined);
   for(const fighter of Object.values(baked.fighters)) for(const src of [fighter,...Object.values(fighter.outfits||{})]) {
     for(const id of ['joker-hat','madhouse-hat','pirate-hat','mind-crown']) assert(src.gear[id].length>0,id);
@@ -340,4 +341,12 @@ test('ReferenceGear symbols have unique clip IDs, proper layering, and framing s
   for (const match of all.matchAll(/url\(#([^)]*)\)/g)) {
     assert.ok(ids.includes(match[1]), 'dangling SVG url(#' + match[1] + ')');
   }
+});
+
+test('standard theme paint stays visible with scarf and hot dog', () => {
+  const look = bakedLook('3:puppet:1:8:pirate-hat,scarf,hot-dog::tq,c,c');
+  assert.equal(look.gear, 'pirate-hat');
+  assert.equal(look.shoulder, 'scarf');
+  assert.equal(look.hand, 'hot-dog');
+  assert.deepEqual(look.gearPaint, baked.recipes.gear.tq);
 });
