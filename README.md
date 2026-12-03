@@ -403,7 +403,7 @@ The second step uses Python Pillow and `rsvg-convert` (librsvg) to derive SVG ma
 keep gear recoloring clear of the face. It discards its temporary raster data. Recipes
 use the existing v3 descriptor.
 
-This bake uses app revision `bbb747347` and fighter-engine-kit
+This bake uses app revision `d7fb57f17` and fighter-engine-kit
 `1df8e933292cf96eab710173ca5097d9cf1ab829`. Set `CT_REF_GEAR` to
 `Sources/CTDrillsDiagnostic/ReferenceGear` from app revision `37fb35b44` to reproduce
 the accessory artwork, including the static vector Lava Lamp.
