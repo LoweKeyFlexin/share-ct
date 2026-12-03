@@ -382,21 +382,31 @@ identity cannot recreate its data. Reaction tables and endpoints are unchanged.
 
 Board rows carry the player's avatar descriptor (`1:<fighter>:<outfit>:<color>[:<gear>,…]` or
 `2:<fighter>:<outfit>:<color>:<gear,…>:<look>`, at most 64 bytes; anything else is stored and
-served as null). The website draws it as the app does, from
-`internal/server/static/board-avatars.json`: per fighter, its palette and one compact set of
-SVG paths cut to the app's headshot crop, with Outfit 2, head/back gear, permanent color recipes, and named gear colors. The deployed asset contains only SVG vectors and numeric colors. The page
-fetches it once from a content-addressed `/assets/board-avatars-<hash>.json` (cached immutably).
+served as null). Profiles and scoreboards draw avatars from
+`internal/server/static/board-avatars.json`. The asset stores each fighter's palette and
+cropped SVG paths, including Outfit 2, accessories, permanent colors, and named gear colors.
+Each portrait uses frame zero of the fighter's authored idle when available. Standard and
+fighters without an authored pose use the stock idle. The page fetches the asset once from a
+content-addressed `/assets/board-avatars-<hash>.json` and caches it immutably.
 
-Regenerate it when the fighter-engine-kit pin, the pirate-hat art, the roster or the colour
-catalog changes in the app repo (both sources are private; only the baked paths land here):
+Regenerate the asset when the app's roster, colours, gear, authored idles, or
+fighter-engine-kit pin changes. The source repositories are private. The generated asset
+contains only SVG paths and numeric colors.
 
 ```sh
-go run ./cmd/avatarbake -kit <fighter-engine-kit checkout> -fgc <controller-tester-fgc checkout>
-python3 tools/avatar-cosmetics.py --fgc <controller-tester-fgc checkout>
-CT_KIT=<kit> CT_FGC=<fgc> go test ./internal/avatarart   # the committed file matches the sources
+go run ./cmd/avatarbake -kit "$CT_KIT" -fgc "$CT_FGC" -refgear "$CT_REF_GEAR"
+python3 tools/avatar-cosmetics.py --fgc "$CT_FGC"
+go test ./internal/avatarart   # with CT_KIT, CT_FGC and CT_REF_GEAR exported
 ```
 
-The second authoring step requires Python Pillow and `rsvg-convert` (librsvg); neither is a server dependency. It derives compact SVG masks so gear recoloring preserves the face, then discards its temporary raster data. Recipes use the existing bounded v3 descriptor and do not grant ownership or enable shop offers. This bake uses native app revision `070e63fa3` and fighter-engine-kit `7007df2e70ae26c1e2ca0f0e6416582f3240717a`.
+The second step uses Python Pillow and `rsvg-convert` (librsvg) to derive SVG masks that
+keep gear recoloring clear of the face. It discards its temporary raster data. Recipes
+use the existing v3 descriptor.
+
+This bake uses app revision `bbb747347` and fighter-engine-kit
+`1df8e933292cf96eab710173ca5097d9cf1ab829`. Set `CT_REF_GEAR` to
+`Sources/CTDrillsDiagnostic/ReferenceGear` from app revision `37fb35b44` to reproduce
+the accessory artwork, including the static vector Lava Lamp.
 
 The charcoal shoulder cat uses the existing gear descriptor (`charcoal-cat`) with fixed charcoal/green paint. Its static frame-zero paths are baked behind the full body, independently of head/back gear paints, on both outfits. There is no web animation clock, sprite sheet, extra request or ownership decision. The asset's optional `shoulder` catalog holds only generated vectors. This addition uses native companion geometry from app revision `351cf2587`; the pinned kit `fc1cfc20fc867fc23973b965e3c0865506abd512` has identical presentation resources to the `7007df2e70ae26c1e2ca0f0e6416582f3240717a` checkout used for the bake.
 

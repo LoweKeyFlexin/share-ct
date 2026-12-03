@@ -49,6 +49,7 @@ func main() {
 		Colours:       filepath.Join(*fgc, "CTCore/DrillsColourCatalog.swift"),
 		Cosmetics:     *cosmetics,
 		ReferenceGear: *refGear,
+		CastPoses:     filepath.Join(*fgc, "Sources/CTDrillsDiagnostic/CastPoses"),
 	})
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "avatarbake:", err)

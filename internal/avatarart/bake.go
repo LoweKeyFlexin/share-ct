@@ -68,6 +68,7 @@ type slot struct {
 }
 
 type character struct {
+	SkeletonHash              string  `json:"skeleton_hash"`
 	RasterPixelsPerDesignUnit float64 `json:"raster_pixels_per_design_unit"`
 	Slots                     []slot  `json:"slots"`
 }
@@ -83,18 +84,22 @@ type keyframe struct {
 	Variant     *string  `json:"variant"`
 }
 
+type groupOrderKey struct {
+	Frame      int               `json:"frame"`
+	GroupOrder []json.RawMessage `json:"group_order"`
+}
+
+type boneTrack struct {
+	Bone      string     `json:"bone"`
+	Keyframes []keyframe `json:"keyframes"`
+}
+
 type clip struct {
-	EngineFrameCount int  `json:"engine_frame_count"`
-	Loop             bool `json:"loop"`
-	GroupOrderKeys   []struct {
-		Frame      int               `json:"frame"`
-		GroupOrder []json.RawMessage `json:"group_order"`
-	} `json:"group_order_keys"`
-	SlotOrderKeys []json.RawMessage `json:"slot_order_keys"`
-	Tracks        []struct {
-		Bone      string     `json:"bone"`
-		Keyframes []keyframe `json:"keyframes"`
-	} `json:"tracks"`
+	EngineFrameCount int               `json:"engine_frame_count"`
+	Loop             bool              `json:"loop"`
+	GroupOrderKeys   []groupOrderKey   `json:"group_order_keys"`
+	SlotOrderKeys    []json.RawMessage `json:"slot_order_keys"`
+	Tracks           []boneTrack       `json:"tracks"`
 }
 
 // VecLayer and VecSlot are one slot of a `parts.vec.json` (kit PuppetPartVectors.swift).
@@ -522,6 +527,8 @@ type Inputs struct {
 	// ReferenceGear is fgc's Sources/CTDrillsDiagnostic/ReferenceGear directory: app-owned
 	// vector and artwork cosmetics with explicit per-body/outfit fits. Empty: omitted.
 	ReferenceGear string
+	// CastPoses is the native app pose-pack folder. Empty uses the stock idle.
+	CastPoses string
 }
 
 // Fighter is one drawable roster entry: its palette, its crop and its headshot paths.
@@ -636,7 +643,11 @@ func Bake(in Inputs) (*Output, error) {
 		if vec.Format != "puppet-part-vectors" || vec.SchemaVersion != 1 {
 			return nil, fmt.Errorf("%s: unsupported vector document", f.BodyID)
 		}
-		bare, err := pose(sk, ch, idle, nil)
+		bodyIdle, err := castIdle(in.CastPoses, f.BodyID, ch.SkeletonHash, idle)
+		if err != nil {
+			return nil, err
+		}
+		bare, err := pose(sk, ch, bodyIdle, nil)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", f.BodyID, err)
 		}
@@ -648,7 +659,7 @@ func Bake(in Inputs) (*Output, error) {
 		var hatHead *Rect
 		art, hasHat := gear.Bodies[f.BodyID]
 		if hasHat {
-			if hat, err = pose(sk, ch, idle, art); err != nil {
+			if hat, err = pose(sk, ch, bodyIdle, art); err != nil {
 				return nil, fmt.Errorf("%s+hat: %w", f.BodyID, err)
 			}
 			h := hat.headRect()
@@ -684,7 +695,7 @@ func Bake(in Inputs) (*Output, error) {
 			}
 		}
 		if in.Cosmetics != "" {
-			if err := bakeCosmetics(in, sk, ch, idle, w, &fi, f.BodyID, gear.Bodies[f.BodyID], in.GearDir, bareArt); err != nil {
+			if err := bakeCosmetics(in, sk, ch, bodyIdle, w, &fi, f.BodyID, gear.Bodies[f.BodyID], in.GearDir, bareArt); err != nil {
 				return nil, fmt.Errorf("%s: %w", f.BodyID, err)
 			}
 		}
@@ -876,12 +887,12 @@ func (w *writer) part(b *strings.Builder, p *posed, s int, art artFunc) error {
 	// The gear's own colour goes on the head's OUTLINE slots only (key, line): the fill keeps
 	// the fighter's colour, so the crown never floods the head (Aaron, 2026-10-20: "green still
 	// bleeding into the oni"), exactly as the app draws it.
-	if w.fixed != nil && isHead(sl.ID) && (sl.ID != "head-fill" || w.fixed.authored) {
+	if w.fixed != nil && isHead(sl.ID) && ((sl.ID != "head-fill" && sl.ID != "head-side-fill") || w.fixed.authored) {
 		if fixedMask, err = pathData(w.fixed.mask.Silhouette); err != nil {
 			return err
 		}
 		// The halo: the mask, blurred, behind the back head slot (the app bakes it into head-key).
-		if w.fixed.glow && sl.ID == "head-key" {
+		if w.fixed.glow && (sl.ID == "head-key" || sl.ID == "head-side-key") {
 			gid := w.nextID()
 			fmt.Fprintf(b, `<filter id="%s" x="-50%%" y="-50%%" width="200%%" height="200%%"><feGaussianBlur stdDeviation="2.5"/></filter>`, gid)
 			fmt.Fprintf(b, `<path d="%s" style="fill:%s" fill-opacity="0.75" filter="url(#%s)"/>`, fixedMask, rgbCSS(w.fixed.rgb, 1), gid)
