@@ -131,11 +131,10 @@ func refItemCatalog() map[string]refItemSpec {
 	}
 	for _, id := range refVectorShoulder {
 		m[id] = refItemSpec{
-			slot:       "shoulder",
-			tintable:   refTintableItems[id],
-			behindBody: id == "lunch-break",
-			neck:       refNeckItems[id],
-			companion:  !refNeckItems[id],
+			slot:      "shoulder",
+			tintable:  refTintableItems[id],
+			neck:      refNeckItems[id],
+			companion: !refNeckItems[id],
 		}
 	}
 	for _, id := range refArtworkShoulder {
