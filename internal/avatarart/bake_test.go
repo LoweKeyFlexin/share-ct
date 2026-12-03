@@ -196,7 +196,6 @@ func TestCommittedBakeMatchesSources(t *testing.T) {
 		Colours:       filepath.Join(fgc, "CTCore/DrillsColourCatalog.swift"),
 		Cosmetics:     cosmeticsDir(kit),
 		ReferenceGear: refGear,
-		CastPoses:     filepath.Join(fgc, "Sources/CTDrillsDiagnostic/CastPoses"),
 	})
 	if err != nil {
 		t.Fatal(err)

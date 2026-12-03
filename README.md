@@ -385,11 +385,11 @@ Board rows carry the player's avatar descriptor (`1:<fighter>:<outfit>:<color>[:
 served as null). Profiles and scoreboards draw avatars from
 `internal/server/static/board-avatars.json`. The asset stores each fighter's palette and
 cropped SVG paths, including Outfit 2, accessories, permanent colors, and named gear colors.
-Each portrait uses frame zero of the fighter's authored idle when available. Standard and
-fighters without an authored pose use the stock idle. The page fetches the asset once from a
+Each portrait uses frame zero of the stock idle with the selected fighter, outfit, and
+gear. Lunch Break draws in front of the avatar. The page fetches the asset once from a
 content-addressed `/assets/board-avatars-<hash>.json` and caches it immutably.
 
-Regenerate the asset when the app's roster, colours, gear, authored idles, or
+Regenerate the asset when the app's roster, colours, gear, or
 fighter-engine-kit pin changes. The source repositories are private. The generated asset
 contains only SVG paths and numeric colors.
 

@@ -314,6 +314,7 @@ test('ReferenceGear symbols have unique clip IDs, proper layering, and framing s
   const oniO1 = render.render('puppet-oni', '1', null, null, false, 'axolotl', null);
   const oniO2 = render.render('puppet-oni', '2', null, null, false, 'axolotl', null);
   render.render('puppet', '1', 'banana-guard', 'trident-sword', false, 'lava-lamp', 'hook-glove');
+  render.render('puppet-slim', '2', 'pirate-hat', null, false, 'lunch-break', null);
 
   // Tall hat shifts viewBox y negative; right-side companion shifts viewBox x positive.
   const chefVB = viewBoxes.get(chefId).split(' ').map(Number);
@@ -333,6 +334,10 @@ test('ReferenceGear symbols have unique clip IDs, proper layering, and framing s
   const axoO1 = markups[3], axoO2 = markups[4];
   assert.ok(axoO1.indexOf(axoFill) >= 0 && axoO1.indexOf(axoFill) < axoO1.indexOf('var(--m'), 'axolotl draws behind body on Oni o1');
   assert.ok(axoO2.indexOf(axoFill) > axoO2.lastIndexOf('var(--m'), 'axolotl draws in front on Oni o2');
+
+  const lunchMarkup = markups[6];
+  const lunchArt = lunchMarkup.indexOf('var(--rs');
+  assert.ok(lunchArt > lunchMarkup.lastIndexOf('var(--m'), 'Lunch Break draws over the fighter and hat');
 
   const all = markups.join('');
   assert.ok(!all.includes('{id}'), 'no unexpanded {id} placeholders');
