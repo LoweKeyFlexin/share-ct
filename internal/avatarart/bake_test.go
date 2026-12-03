@@ -185,13 +185,18 @@ func TestCommittedBakeMatchesSources(t *testing.T) {
 	if kit == "" || fgc == "" {
 		t.Skip("set CT_KIT and CT_FGC to check the committed bake against the sources")
 	}
+	refGear := os.Getenv("CT_REF_GEAR")
+	if refGear == "" {
+		refGear = filepath.Join(fgc, "Sources/CTDrillsDiagnostic/ReferenceGear")
+	}
 	got, err := BakeJSON(Inputs{
 		KitResources:  filepath.Join(kit, "PuppetPresentation/Resources/PuppetPresentation"),
 		GearDir:       filepath.Join(fgc, "Sources/CTDrillsDiagnostic/Gear/pirate-hat"),
 		Roster:        filepath.Join(fgc, "CTCore/FighterRoster.swift"),
 		Colours:       filepath.Join(fgc, "CTCore/DrillsColourCatalog.swift"),
 		Cosmetics:     cosmeticsDir(kit),
-		ReferenceGear: filepath.Join(fgc, "Sources/CTDrillsDiagnostic/ReferenceGear"),
+		ReferenceGear: refGear,
+		CastPoses:     filepath.Join(fgc, "Sources/CTDrillsDiagnostic/CastPoses"),
 	})
 	if err != nil {
 		t.Fatal(err)
