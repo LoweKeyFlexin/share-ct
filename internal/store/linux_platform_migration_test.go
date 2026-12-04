@@ -51,7 +51,9 @@ func TestLinuxPlatformMigrationPreservesRowsAndAcceptsLinuxAcrossScoreTables(t *
 		t.Fatal("expected pre-018 CHECK constraint to reject linux")
 	}
 
-	res, err := s.Migrate(ctx, migrations.FS)
+	const platformMigration = "018_linux_platform.sql"
+	before18[platformMigration] = &fstest.MapFile{Data: migrationBytes(t, platformMigration)}
+	res, err := s.Migrate(ctx, before18)
 	if err != nil || res.Applied != 1 || res.To != 18 {
 		t.Fatalf("migrate to 18: %+v %v", res, err)
 	}
@@ -94,7 +96,16 @@ func TestLinuxPlatformMigrationPreservesRowsAndAcceptsLinuxAcrossScoreTables(t *
 		}
 	}
 
-	if result, err := s.Migrate(ctx, migrations.FS); err != nil || result.Applied != 0 || result.To != 18 {
+	if result, err := s.Migrate(ctx, migrations.FS); err != nil || result.Applied != 1 || result.To != 19 {
+		t.Fatalf("upgrade with existing Arcade rows: %+v %v", result, err)
+	}
+	for _, table := range []string{"arcade_bests", "arcade_runs"} {
+		var id, seq int
+		if err := s.db.QueryRowContext(ctx, `SELECT id, (SELECT seq FROM sqlite_sequence WHERE name=?) FROM `+table+` WHERE player_id='ios-owner'`, table).Scan(&id, &seq); err != nil || id < 71 || seq != highWater+1 {
+			t.Fatalf("%s lost existing row or ID sequence: id=%d seq=%d err=%v", table, id, seq, err)
+		}
+	}
+	if result, err := s.Migrate(ctx, migrations.FS); err != nil || result.Applied != 0 || result.To != 19 {
 		t.Fatalf("second migration: %+v %v", result, err)
 	}
 	var integrity string

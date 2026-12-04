@@ -113,6 +113,7 @@ const boardScriptSource = `(function () {
   }
 
   function drillMode(drill, requested) {
+    if (drill === 'minus-on-block') return 'arcade';
     var atomic = ['whiff-punish','hit-confirm','anti-air','crosscut','drive-impact','whiff-punish-ii','hit-confirm-ii','anti-air-ii','crosscut-ii','drive-impact-ii','parry'];
     return requested === 'arcade' && atomic.indexOf(drill) >= 0 ? 'arcade' : 'endless';
   }
@@ -122,7 +123,7 @@ const boardScriptSource = `(function () {
     var names = {'whiff-punish':'Whiff Punish','hit-confirm':'Hit Confirm','anti-air':'Anti-Air',
       crosscut:'Crosscut','drive-impact':'Impact','whiff-punish-ii':'Whiff Punish II',
       'hit-confirm-ii':'Hit Confirm II','anti-air-ii':'Anti-Air II','crosscut-ii':'Crosscut II',
-      'drive-impact-ii':'Drive Impact II',parry:'Parry','mental-stack':'Mental Stack'};
+      'drive-impact-ii':'Drive Impact II',parry:'Parry','minus-on-block':'Minus on Block','mental-stack':'Mental Stack'};
     return (names[entry.drill_id] || 'Drill') + ' · ' + (entry.mode === 'arcade' ? 'ARCADE' : 'ENDLESS');
   }
 
@@ -598,7 +599,7 @@ const boardScriptSource = `(function () {
     // leaderboard for now". The server still accepts the parameter, so the board can grow
     // a window control again without a server change — nothing was removed underneath.
     var generation = ++loadGeneration;
-    var url = state.drill === 'recent' ? '/v1/activity?limit=50' : state.drill ? '/v1/drills/board?drill_id=' + state.drill + '&mode=' + drillMode(state.drill, state.mode) + '&limit=50' + (state.view === 'recent' ? '&sort=recent' : '') : state.view === 'recent'
+    var url = state.drill === 'recent' ? '/v1/activity?limit=50&minus_on_block=1' : state.drill ? '/v1/drills/board?drill_id=' + state.drill + '&mode=' + drillMode(state.drill, state.mode) + '&limit=50' + (state.view === 'recent' ? '&sort=recent' : '') : state.view === 'recent'
       ? '/v1/recent?limit=' + LIMITS.recent
       : '/v1/board?source=all&window=all&sort=' + state.view + '&limit=' + LIMITS[state.view];
     fetch(url, { headers: { Accept: 'application/json' } })
@@ -649,7 +650,7 @@ const boardScriptSource = `(function () {
     document.getElementById('board-views').hidden = state.drill === 'recent';
     state.mode = drillMode(state.drill, state.mode);
     document.getElementById('drill-mode').value = state.mode;
-    document.getElementById('drill-mode-choice').hidden = !state.drill || state.drill === 'mental-stack' || state.drill === 'recent';
+    document.getElementById('drill-mode-choice').hidden = !state.drill || state.drill === 'mental-stack' || state.drill === 'minus-on-block' || state.drill === 'recent';
     if (state.drill && state.view === 'fastest') state.view = 'score';
     document.querySelector('[data-view="fastest"]').disabled = !!state.drill;
     syncReactionViews();
@@ -684,7 +685,7 @@ var scriptHash = func() string {
 // number to the far right (start with Ver .01) for each revision"; 2026-10-12: bump on
 // every merge). Deliberately NOT the build sha: one merge is one revision, however many
 // pushes it took.
-const pageVersion = ".64"
+const pageVersion = ".65"
 
 // indexHead is the page up to the opening <script>; indexTail closes it. Colours are
 // Controller Tester's default Phosphor Wave palette (CTCore/Theme.swift).
@@ -921,6 +922,7 @@ const indexHead = `<!doctype html>
           <option value="crosscut-ii">Crosscut II</option>
           <option value="drive-impact-ii">Drive Impact II</option>
           <option value="parry">Parry</option>
+          <option value="minus-on-block">Minus on Block</option>
           <option value="mental-stack">Mental Stack</option>
         </select>
       </div>

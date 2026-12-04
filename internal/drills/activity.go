@@ -17,7 +17,7 @@ type ActivityEntry struct {
 // RecentActivity reads only explicit run-feed publications, never best-only rows.
 // Each indexed source is capped before the union, so at most 2*limit rows join
 // player presentation. Existing per-player retention and erase ownership remain.
-func (m *Module) RecentActivity(ctx context.Context, limit int) ([]ActivityEntry, error) {
+func (m *Module) RecentActivity(ctx context.Context, limit int, includeMinusOnBlock bool) ([]ActivityEntry, error) {
 	if limit < 1 {
 		limit = 1
 	}
@@ -27,13 +27,13 @@ func (m *Module) RecentActivity(ctx context.Context, limit int) ([]ActivityEntry
 	cutoff := m.now().Add(-RunRetention).Unix()
 	rows, err := m.db.QueryContext(ctx, `WITH
  endless AS (SELECT id,player_id,client_id,drill_id,score,source,platform,device_label,created_at FROM drill_runs WHERE created_at>=? ORDER BY created_at DESC,id DESC LIMIT ?),
- arcade AS (SELECT * FROM arcade_runs WHERE created_at>=? AND publishes_run=1 ORDER BY created_at DESC,id DESC LIMIT ?),
+ arcade AS (SELECT * FROM arcade_runs WHERE created_at>=? AND publishes_run=1 AND (? OR drill_id<>?) ORDER BY created_at DESC,id DESC LIMIT ?),
  pool AS (
   SELECT id,player_id,client_id,drill_id,score,source,platform,device_label,created_at,'endless' AS mode,0 AS enemies,0 AS total,0 AS completed,0 AS elapsed,0 AS perfect,0 AS hits FROM endless
   UNION ALL
   SELECT id,player_id,client_id,drill_id,score,source,platform,device_label,created_at,'arcade',enemies_defeated,total_opponents,completed,elapsed_ms,perfect_opponents,hits FROM arcade)
  SELECT p.id,p.player_ref,p.display_name,b.drill_id,b.mode,b.score,b.source,b.platform,b.device_label,b.created_at,b.client_id,COALESCE(p.avatar_complete,p.avatar),b.enemies,b.total,b.completed,b.elapsed,b.perfect,b.hits
- FROM pool b JOIN players p ON p.id=b.player_id ORDER BY b.created_at DESC,b.id DESC,b.mode LIMIT ?`, cutoff, limit, cutoff, limit, limit)
+ FROM pool b JOIN players p ON p.id=b.player_id ORDER BY b.created_at DESC,b.id DESC,b.mode LIMIT ?`, cutoff, limit, cutoff, includeMinusOnBlock, MinusOnBlock, limit, limit)
 	if err != nil {
 		return nil, err
 	}
