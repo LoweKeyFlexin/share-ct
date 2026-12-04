@@ -75,6 +75,15 @@ func TestRecentActivityMixesOnlyPublicRunsAndKeepsEraseAndLimit(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	minusScore := 0
+	minus := drills.Request{ClientID: "fixture-minus-on-block", DrillID: drills.MinusOnBlock, Score: &minusScore, Misses: 3, Source: "pad", AppBuild: "test", Platform: "ios", DeviceLabel: "Pad"}
+	request("POST", "/v1/drills/runs", minus, player.Token, 422)
+	minus.Mode = "arcade"
+	minus.ArcadeStats = &drills.ArcadeStats{TotalOpponents: 13, ElapsedMS: 1000}
+	request("POST", "/v1/drills/runs", minus, player.Token, 201)
+	request("POST", "/v1/drills/runs", minus, player.Token, 200)
+	request("GET", "/v1/drills/board?drill_id=minus-on-block&mode=endless", nil, "", 400)
+	request("GET", "/v1/drills/board?drill_id=minus-on-block&mode=arcade", nil, "", 200)
 	// Best-only submissions must never be republished into this aggregate.
 	score := 90
 	best := drills.Request{ClientID: "fixture-best-only", DrillID: "anti-air", Score: &score, Misses: 3, Source: "keyboard", AppBuild: "test", Platform: "ios", DeviceLabel: "Keys"}
@@ -89,6 +98,14 @@ func TestRecentActivityMixesOnlyPublicRunsAndKeepsEraseAndLimit(t *testing.T) {
 			t.Fatal(err)
 		}
 		return envelope.Entries, raw
+	}
+	currentRows, _ := feed("/v1/activity?limit=1&minus_on_block=1")
+	if len(currentRows) != 1 || currentRows[0]["drill_id"] != drills.MinusOnBlock || currentRows[0]["mode"] != "arcade" {
+		t.Fatalf("updated clients should see the newest Minus on Block Arcade run: %+v", currentRows)
+	}
+	legacyRows, _ := feed("/v1/activity?limit=1")
+	if len(legacyRows) != 1 || legacyRows[0]["drill_id"] != "whiff-punish" {
+		t.Fatalf("legacy filtering must happen before the feed limit: %+v", legacyRows)
 	}
 	rows, raw := feed("/v1/activity")
 	if len(rows) != 6 {

@@ -21,8 +21,8 @@ type drillActivity struct {
 	ActivityType string `json:"activity_type"`
 }
 
-// Website-only aggregate of already-public feed rows. Two bounded reads, no
-// backfill, new stored data, publication scope, or app-side API changes.
+// Aggregate of already-public rows. Older clients receive their existing board
+// set, with the compatibility filter applied before the per-source limit.
 func handleActivity(log *slog.Logger, reaction *leaderboard.Store, drill *drills.Module) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -43,7 +43,7 @@ func handleActivity(log *slog.Logger, reaction *leaderboard.Store, drill *drills
 			httpx.WriteError(w, 500, "internal")
 			return
 		}
-		runs, err := drill.RecentActivity(ctx, limit)
+		runs, err := drill.RecentActivity(ctx, limit, r.URL.Query().Get("minus_on_block") == "1")
 		if err != nil {
 			log.Error("activity read failed", "error", err.Error())
 			httpx.WriteError(w, 500, "internal")

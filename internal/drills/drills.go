@@ -108,16 +108,19 @@ func (m *Module) Register(mux *http.ServeMux, auth func(http.Handler) http.Handl
 		m.board(w, r)
 	}))
 }
+
+const MinusOnBlock = "minus-on-block"
+
 func validDrill(id string) bool {
 	switch id {
-	case "whiff-punish", "hit-confirm", "anti-air", "crosscut", "drive-impact", "mental-stack", "whiff-punish-ii", "hit-confirm-ii", "anti-air-ii", "crosscut-ii", "drive-impact-ii", "parry":
+	case "whiff-punish", "hit-confirm", "anti-air", "crosscut", "drive-impact", "mental-stack", "whiff-punish-ii", "hit-confirm-ii", "anti-air-ii", "crosscut-ii", "drive-impact-ii", "parry", MinusOnBlock:
 		return true
 	}
 	return false
 }
 func curriculumDrill(id string) bool {
 	switch id {
-	case "whiff-punish-ii", "hit-confirm-ii", "anti-air-ii", "crosscut-ii", "drive-impact-ii", "parry":
+	case "whiff-punish-ii", "hit-confirm-ii", "anti-air-ii", "crosscut-ii", "drive-impact-ii", "parry", MinusOnBlock:
 		return true
 	}
 	return false
@@ -132,7 +135,7 @@ func validate(r Request) string {
 		return "score"
 	case r.Mode != "" && r.Mode != "endless" && r.Mode != "arcade":
 		return "mode"
-	case r.Mode != "arcade" && r.ArcadeStats != nil:
+	case r.Mode != "arcade" && (r.ArcadeStats != nil || r.DrillID == MinusOnBlock):
 		return "mode"
 	case r.Mode == "arcade" && (r.DrillID == "mental-stack" || validateArcade(r) != ""):
 		return validateArcadeDrill(r)
@@ -359,7 +362,7 @@ func (m *Module) board(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteBadRequest(w, "mode")
 		return
 	}
-	if mode == "arcade" && drill == "mental-stack" {
+	if (mode == "arcade" && drill == "mental-stack") || (mode != "arcade" && drill == MinusOnBlock) {
 		httpx.WriteBadRequest(w, "drill_id")
 		return
 	}
