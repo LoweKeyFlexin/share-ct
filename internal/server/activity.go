@@ -43,7 +43,7 @@ func handleActivity(log *slog.Logger, reaction *leaderboard.Store, drill *drills
 			httpx.WriteError(w, 500, "internal")
 			return
 		}
-		runs, err := drill.RecentActivity(ctx, limit, r.URL.Query().Get("minus_on_block") == "1")
+		runs, err := drill.RecentActivity(ctx, limit, r.URL.Query().Get("minus_on_block") == "1", r.URL.Query().Get("minus_on_block_endless") == "1")
 		if err != nil {
 			log.Error("activity read failed", "error", err.Error())
 			httpx.WriteError(w, 500, "internal")

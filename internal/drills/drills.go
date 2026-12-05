@@ -135,11 +135,13 @@ func validate(r Request) string {
 		return "score"
 	case r.Mode != "" && r.Mode != "endless" && r.Mode != "arcade":
 		return "mode"
-	case r.Mode != "arcade" && (r.ArcadeStats != nil || r.DrillID == MinusOnBlock):
+	case r.Mode != "arcade" && (r.ArcadeStats != nil || (r.DrillID == MinusOnBlock && r.Mode != "endless")):
 		return "mode"
 	case r.Mode == "arcade" && (r.DrillID == "mental-stack" || validateArcade(r) != ""):
 		return validateArcadeDrill(r)
-	case r.Mode != "arcade" && r.Misses != 3:
+	case r.Mode == "endless" && r.DrillID == MinusOnBlock && (r.Misses < 1 || r.Misses > 1000000):
+		return "misses"
+	case r.Mode != "arcade" && r.DrillID != MinusOnBlock && r.Misses != 3:
 		return "misses"
 	case r.Source != "touch" && r.Source != "pad" && r.Source != "keyboard":
 		return "source"
@@ -362,7 +364,7 @@ func (m *Module) board(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteBadRequest(w, "mode")
 		return
 	}
-	if (mode == "arcade" && drill == "mental-stack") || (mode != "arcade" && drill == MinusOnBlock) {
+	if mode == "arcade" && drill == "mental-stack" {
 		httpx.WriteBadRequest(w, "drill_id")
 		return
 	}
