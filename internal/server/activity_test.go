@@ -82,7 +82,7 @@ func TestRecentActivityMixesOnlyPublicRunsAndKeepsEraseAndLimit(t *testing.T) {
 	minus.ArcadeStats = &drills.ArcadeStats{TotalOpponents: 13, ElapsedMS: 1000}
 	request("POST", "/v1/drills/runs", minus, player.Token, 201)
 	request("POST", "/v1/drills/runs", minus, player.Token, 200)
-	request("GET", "/v1/drills/board?drill_id=minus-on-block&mode=endless", nil, "", 400)
+	request("GET", "/v1/drills/board?drill_id=minus-on-block&mode=endless", nil, "", 200)
 	request("GET", "/v1/drills/board?drill_id=minus-on-block&mode=arcade", nil, "", 200)
 	// Best-only submissions must never be republished into this aggregate.
 	score := 90
@@ -102,6 +102,27 @@ func TestRecentActivityMixesOnlyPublicRunsAndKeepsEraseAndLimit(t *testing.T) {
 	currentRows, _ := feed("/v1/activity?limit=1&minus_on_block=1")
 	if len(currentRows) != 1 || currentRows[0]["drill_id"] != drills.MinusOnBlock || currentRows[0]["mode"] != "arcade" {
 		t.Fatalf("updated clients should see the newest Minus on Block Arcade run: %+v", currentRows)
+	}
+	endless := minus
+	endless.Mode, endless.ArcadeStats, endless.ClientID, endless.Misses = "endless", nil, "fixture-minus-endless", 7
+	endless.Misses = 0
+	request("POST", "/v1/drills/runs", endless, player.Token, 422)
+	endless.Misses = 7
+	request("POST", "/v1/drills/runs", endless, player.Token, 201)
+	request("POST", "/v1/drills/runs", endless, player.Token, 200)
+	oldRows, _ := feed("/v1/activity?limit=1&minus_on_block=1")
+	if len(oldRows) != 1 || oldRows[0]["mode"] != "arcade" {
+		t.Fatalf("Arcade-capable clients should not get Minus on Block Endless: %+v", oldRows)
+	}
+	newRows, _ := feed("/v1/activity?limit=10&minus_on_block=1&minus_on_block_endless=1")
+	foundEndless := false
+	for _, row := range newRows {
+		if row["drill_id"] == drills.MinusOnBlock && row["mode"] == "endless" {
+			foundEndless = true
+		}
+	}
+	if !foundEndless {
+		t.Fatalf("Endless-capable clients should get the new run: %+v", newRows)
 	}
 	legacyRows, _ := feed("/v1/activity?limit=1")
 	if len(legacyRows) != 1 || legacyRows[0]["drill_id"] != "whiff-punish" {
