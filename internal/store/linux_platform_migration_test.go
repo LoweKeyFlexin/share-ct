@@ -97,11 +97,11 @@ func TestLinuxPlatformMigrationPreservesRowsAndAcceptsLinuxAcrossScoreTables(t *
 	}
 
 	if result, err := s.Migrate(ctx, migrations.FS); err != nil || result.Applied != 2 || result.To != 20 {
-		t.Fatalf("upgrade with existing Arcade rows: %+v %v", result, err)
+		t.Fatalf("upgrade with existing Endless and Arcade rows: %+v %v", result, err)
 	}
-	for _, table := range []string{"arcade_bests", "arcade_runs"} {
+	for _, table := range autoincrementTables {
 		var id, seq int
-		if err := s.db.QueryRowContext(ctx, `SELECT id, (SELECT seq FROM sqlite_sequence WHERE name=?) FROM `+table+` WHERE player_id='ios-owner'`, table).Scan(&id, &seq); err != nil || id < 71 || seq != highWater+1 {
+		if err := s.db.QueryRowContext(ctx, `SELECT id, (SELECT seq FROM sqlite_sequence WHERE name=?) FROM `+table+` WHERE player_id='ios-owner'`, table).Scan(&id, &seq); err != nil || id < 51 || seq != highWater+1 {
 			t.Fatalf("%s lost existing row or ID sequence: id=%d seq=%d err=%v", table, id, seq, err)
 		}
 	}
