@@ -17,6 +17,7 @@ type Accessory struct {
 	Slot       string               `json:"slot"`
 	Components []AccessoryComponent `json:"components"`
 	Tintable   bool                 `json:"tintable,omitempty"`
+	PaintMap   bool                 `json:"paint_map,omitempty"`
 	Companion  bool                 `json:"companion,omitempty"`
 	Tall       bool                 `json:"tall,omitempty"`
 }
@@ -50,6 +51,7 @@ type refItemSpec struct {
 	slot       string
 	artwork    bool
 	tintable   bool
+	paintMap   bool
 	behindBody bool
 	neck       bool
 	companion  bool
@@ -124,7 +126,7 @@ var (
 func refItemCatalog() map[string]refItemSpec {
 	m := map[string]refItemSpec{}
 	for _, id := range refVectorHead {
-		m[id] = refItemSpec{slot: "head", tintable: refTintableItems[id], tall: true}
+		m[id] = refItemSpec{slot: "head", tintable: refTintableItems[id] || id == "mushroom-mode", paintMap: id == "mushroom-mode", tall: true}
 	}
 	for _, id := range refArtworkHead {
 		m[id] = refItemSpec{slot: "head", artwork: true, tall: true}
@@ -286,7 +288,18 @@ func bakeReferenceGear(dir string, out *Output, poses map[string]*posed, boxes m
 				if ns, has := vdoc.Slots[neutralKey]; has {
 					neutralSlot = &ns
 				}
-				svg, err = compileRefVectorSlot(artSlot, neutralSlot, vdoc.RasterPixelsPerDesignUnit, prefix)
+				if spec.paintMap {
+					paintKey := "paint-" + cd.key + ".png"
+					if cd.key == "art" {
+						paintKey = "paint.png"
+					}
+					paintSlot, ok := vdoc.Slots[paintKey]
+					if !ok || len(paintSlot.Layers) != len(artSlot.Layers) {
+						return fmt.Errorf("reference gear %s: paint map %q does not match authored layers", id, paintKey)
+					}
+					neutralSlot = &paintSlot
+				}
+				svg, err = compileRefVectorSlot(artSlot, neutralSlot, vdoc.RasterPixelsPerDesignUnit, prefix, spec.paintMap)
 			}
 			if err != nil {
 				return fmt.Errorf("reference gear %s/%s: %w", id, cd.key, err)
@@ -302,6 +315,7 @@ func bakeReferenceGear(dir string, out *Output, poses map[string]*posed, boxes m
 			Slot:       spec.slot,
 			Components: comps,
 			Tintable:   spec.tintable,
+			PaintMap:   spec.paintMap,
 			Companion:  spec.companion,
 			Tall:       spec.tall,
 		}
@@ -414,7 +428,7 @@ func bakeReferenceGear(dir string, out *Output, poses map[string]*posed, boxes m
 // ---------------------------------------------------------------------------------------
 // Vector ReferenceGear compiler (parts.vec.json -> pure SVG in [0..w, 0..h] y-down space).
 
-func compileRefVectorSlot(art VecSlot, neutral *VecSlot, ppu float64, varPrefix string) (string, error) {
+func compileRefVectorSlot(art VecSlot, neutral *VecSlot, ppu float64, varPrefix string, paintMap bool) (string, error) {
 	if len(art.Origin) != 2 || len(art.Size) != 2 || ppu <= 0 {
 		return "", fmt.Errorf("invalid vector slot header")
 	}
@@ -431,7 +445,15 @@ func compileRefVectorSlot(art VecSlot, neutral *VecSlot, ppu float64, varPrefix 
 		if varPrefix == "" || !neutralMatches || neutralColor == nil {
 			return authored
 		}
-		switch strings.ToUpper(*neutralColor) {
+		ink := strings.ToUpper(*neutralColor)
+		if paintMap {
+			channel := map[string]string{"#000000": "-key", "#FF0000": "-outline", "#00FF00": "-detail", "#FFFF00": "-highlight"}[ink]
+			if channel == "" {
+				return authored
+			}
+			return fmt.Sprintf("var(--%s%s,%s)", varPrefix, channel, authored)
+		}
+		switch ink {
 		case "#001600":
 			return fmt.Sprintf("var(--%s0,%s)", varPrefix, authored)
 		case "#00FF00":

@@ -280,7 +280,9 @@ const boardScriptSource = `(function () {
         var paint = catalogValue(recipes.gear, variants[index]);
         if (!Array.isArray(allowed) || allowed.indexOf(variants[index]) < 0 || !paint || !paint.line) return;
         // This code reward already has its authored red/blue vector paint, including the face mask.
-        if (id === gear && ((id !== 'madhouse-hat' && catalogValue(src.tint_masks, id)) || (refHead && refHead.tintable))) look.gearPaint = paint;
+        if (id === gear && refHead && refHead.paint_map) {
+          look.mappedGearPaint = catalogValue(catalogValue(recipes.mappedGear, id), variants[index]);
+        } else if (id === gear && ((id !== 'madhouse-hat' && catalogValue(src.tint_masks, id)) || (refHead && refHead.tintable))) look.gearPaint = paint;
         if (id === back && (Array.isArray(catalogValue(fighter.back, id)) || (refBack && refBack.tintable))) look.backPaint = paint;
         if (id === shoulder && refShoulder && refShoulder.tintable) look.shoulderPaint = paint;
         if (id === hand && refHand && refHand.tintable) look.handPaint = paint;
@@ -317,13 +319,14 @@ const boardScriptSource = `(function () {
           '<g style="filter:var(--gear-glow,none)"><g clip-path="url(#' + mask + ')">' + colored + '</g></g>';
       });
     }
-    var refBehind = [], refNeck = [], refHead = [], refFront = [];
-    var compBox = null, tallBox = null, refIndex = 0;
+    var refBehind = [], refNeck = [], refHand = [], refHead = [], refFront = [];
+    var compBox = null, tallBox = null, lowerGearBox = null, hasPaintMap = false, refIndex = 0;
     var glowVars = { head: '--rh-glow', back: '--rb-glow', shoulder: '--rs-glow', hand: '--rn-glow' };
     [[gear, 'head'], [back, 'back'], [shoulder, 'shoulder'], [hand, 'hand']].forEach(function (pair) {
       var acc = pair[0] && refAccessory(avatarArt, src, pair[0], pair[1]);
       if (!acc) return;
       var glowVar = acc.tintable ? glowVars[acc.slot] : null;
+      if (acc.paint_map) hasPaintMap = true;
       acc.components.forEach(function (comp) {
         var m = src.ref_fits[comp.id];
         var inner = comp.svg.split('{id}').join('{id}ra' + (refIndex++) + '-');
@@ -332,19 +335,23 @@ const boardScriptSource = `(function () {
         var layer = comp.layer;
         if (layer === 'behind_body') layer = src.front_behind ? 'front' : 'behind';
         if (layer === 'behind') refBehind.push(piece);
-        else if (layer === 'neck') refNeck.push(piece);
+        else if (layer === 'neck') (acc.slot === 'hand' ? refHand : refNeck).push(piece);
         else if (layer === 'head') refHead.push(piece);
         else refFront.push(piece);
         var rect = accBounds(m, comp.size);
         if (acc.companion) compBox = unionBounds(compBox, rect);
         if (acc.tall) tallBox = unionBounds(tallBox, rect);
+        if (acc.slot === 'shoulder' && layer === 'neck') lowerGearBox = unionBounds(lowerGearBox, rect);
       });
     });
     var firstHead = src.parts.indexOf('');
     var lastHead = src.parts.lastIndexOf('');
+    var neckAnchor = '<!--neck-gear-->';
+    var hasNeckAnchor = src.parts.some(function (part) { return part.indexOf(neckAnchor) >= 0; });
+    var neckMarkup = refNeck.join('');
     var bodyMarkup = src.parts.map(function (part, i) {
-      var chunk = part === '' ? head.shift() : part;
-      if (i === firstHead && refNeck.length) chunk = refNeck.join('') + chunk;
+      var chunk = part === '' ? head.shift() : part.replace(neckAnchor, neckMarkup);
+      if (i === firstHead) chunk = (hasNeckAnchor ? '' : neckMarkup) + refHand.join('') + chunk;
       if (i === lastHead && refHead.length) chunk = chunk + refHead.join('');
       return chunk;
     }).join('');
@@ -360,6 +367,31 @@ const boardScriptSource = `(function () {
     if (tallBox) {
       var need = -(tallBox[1] - inset);
       if (need > 0) dy = -Math.min(need, Math.max(0, side / 2 - inset));
+    }
+    // A neck accessory can extend below the stock headshot. Retain the
+    // face and hat in the original crop and fit the worn artwork into the square.
+    if (lowerGearBox) {
+      var left = Math.min(dx, lowerGearBox[0] - inset);
+      var top = Math.min(dy, lowerGearBox[1] - inset);
+      var right = Math.max(dx + side, lowerGearBox[2] + inset);
+      var bottom = Math.max(dy + side, lowerGearBox[3] + inset);
+      side = Math.max(right - left, bottom - top);
+      dx = (left + right - side) / 2;
+      dy = top;
+    }
+    if (hasPaintMap) {
+      var spectra = {
+        rainbow: ['#ff3e8d','#ffb83d','#f8f75b','#45f8b1','#4db8ff','#bd57fd'],
+        fire: ['#fff49c','#ffbf36','#ff5731','#b02018'],
+        foil: ['#fff5bb','#dc9d2d','#fff0a3','#be731e','#ffe997']
+      };
+      markup = '<defs>' + Object.keys(spectra).map(function (effect) {
+        var stops = spectra[effect];
+        return '<linearGradient id="' + id + '-' + effect + '" x2="0.75" y2="1">' +
+          stops.map(function (color, index) {
+            return '<stop offset="' + index / (stops.length - 1) + '" stop-color="' + color + '"/>';
+          }).join('') + '</linearGradient>';
+      }).join('') + '</defs>' + markup;
     }
     var doc = new DOMParser().parseFromString('<svg xmlns="' + SVG_NS + '">' + markup + '</svg>', 'image/svg+xml');
     var symbol = document.createElementNS(SVG_NS, 'symbol');
@@ -425,8 +457,16 @@ const boardScriptSource = `(function () {
     if (look.shoulderPaint && refAccessory(avatarArt, src, look.shoulder, 'shoulder')) setRefTint('rs', look.shoulderPaint);
     if (look.handPaint && refAccessory(avatarArt, src, look.hand, 'hand')) setRefTint('rn', look.handPaint);
     var kitPainted = !!(look.gearPaint && catalogValue(src.tint_masks, look.gear));
+    var symbol = avatarSymbol(look.body, look.outfit || '1', look.gear, look.back, kitPainted, look.shoulder, look.hand);
+    if (look.mappedGearPaint) {
+      var inks = look.mappedGearPaint;
+      svg.style.setProperty('--rh-key', rgb(inks.key, 1));
+      svg.style.setProperty('--rh-outline', inks.effect ? 'url(#' + symbol + '-' + inks.effect + ')' : rgb(inks.outline, 1));
+      svg.style.setProperty('--rh-detail', rgb(inks.detail, 1));
+      svg.style.setProperty('--rh-highlight', rgb(inks.highlight, 1));
+    }
     var use = document.createElementNS(SVG_NS, 'use');
-    use.setAttribute('href', '#' + avatarSymbol(look.body, look.outfit || '1', look.gear, look.back, kitPainted, look.shoulder, look.hand));
+    use.setAttribute('href', '#' + symbol);
     svg.appendChild(use);
     tile.textContent = '';
     tile.appendChild(svg);
@@ -684,7 +724,7 @@ var scriptHash = func() string {
 // number to the far right (start with Ver .01) for each revision"; 2026-10-12: bump on
 // every merge). Deliberately NOT the build sha: one merge is one revision, however many
 // pushes it took.
-const pageVersion = ".66"
+const pageVersion = ".67"
 
 // indexHead is the page up to the opening <script>; indexTail closes it. Colours are
 // Controller Tester's default Phosphor Wave palette (CTCore/Theme.swift).

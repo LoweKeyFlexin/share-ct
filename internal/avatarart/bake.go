@@ -820,6 +820,12 @@ func (w *writer) level(hex string) (int, error) {
 func (w *writer) parts(p *posed, art artFunc) (shared, head []string, err error) {
 	var run strings.Builder
 	w.clipN, w.clipPrefix = map[string]int{}, "s"
+	lastTorso := -1
+	for _, s := range p.seq {
+		if p.r.slots[s].Bone == "torso" {
+			lastTorso = s
+		}
+	}
 	for _, s := range p.seq {
 		sl := p.r.slots[s]
 		if isHead(sl.ID) {
@@ -837,11 +843,13 @@ func (w *writer) parts(p *posed, art artFunc) (shared, head []string, err error)
 			head = append(head, hb.String())
 			continue
 		}
-		if !p.partRect(s).intersects(w.box) {
-			continue // nothing of this part reaches the headshot
+		if p.partRect(s).intersects(w.box) {
+			if err := w.part(&run, p, s, art); err != nil {
+				return nil, nil, fmt.Errorf("slot %s: %w", sl.ID, err)
+			}
 		}
-		if err := w.part(&run, p, s, art); err != nil {
-			return nil, nil, fmt.Errorf("slot %s: %w", sl.ID, err)
+		if s == lastTorso {
+			run.WriteString("<!--neck-gear-->")
 		}
 	}
 	shared = append(shared, run.String())

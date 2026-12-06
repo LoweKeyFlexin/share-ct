@@ -315,6 +315,26 @@ test('ReferenceGear symbols have unique clip IDs, proper layering, and framing s
   const oniO2 = render.render('puppet-oni', '2', null, null, false, 'axolotl', null);
   render.render('puppet', '1', 'banana-guard', 'trident-sword', false, 'lava-lamp', 'hook-glove');
   render.render('puppet-slim', '2', 'pirate-hat', null, false, 'lunch-break', null);
+  const equipped = bakedLook('3:puppet:1:8:pirate-hat,scarf,hot-dog::tq,c,c');
+  const equippedId = render.render(equipped.body, equipped.outfit, equipped.gear, null, true, equipped.shoulder, equipped.hand);
+  const [x, y, width, height] = viewBoxes.get(equippedId).split(' ').map(Number);
+  for (const gear of [equipped.shoulder]) {
+    const part = baked.accessories[gear].components[0];
+    const [a,b,c,d,tx,ty] = baked.fighters.puppet.ref_fits[part.id];
+    for (const px of [0,part.size[0]]) for (const py of [0,part.size[1]]) {
+      assert.ok(x <= a*px+c*py+tx && a*px+c*py+tx <= x+width, gear+' fits across the portrait');
+      assert.ok(y <= b*px+d*py+ty && b*px+d*py+ty <= y+height, gear+' fits vertically');
+    }
+  }
+  assert.ok(markups.at(-1).includes(baked.accessories.scarf.components[0].svg.split('<path')[1].split(' style=')[0]),
+    'scarf vector is inserted in the equipped portrait');
+  assert.equal(baked.fighters.puppet.parts.filter(part => part.includes('<!--neck-gear-->')).length, 1);
+  const mushroomO1 = render.render('puppet-champ', '1', 'mushroom-mode', null, false, null, null);
+  const mushroomO2 = render.render('puppet-champ', '2', 'mushroom-mode', null, false, null, null);
+  for (const id of [mushroomO1,mushroomO2]) {
+    assert.ok(markups.some(markup => markup.includes('id="'+id+'-rainbow"')));
+  }
+
 
   // Tall hat shifts viewBox y negative; right-side companion shifts viewBox x positive.
   const chefVB = viewBoxes.get(chefId).split(' ').map(Number);
@@ -354,4 +374,24 @@ test('standard theme paint stays visible with scarf and hot dog', () => {
   assert.equal(look.shoulder, 'scarf');
   assert.equal(look.hand, 'hot-dog');
   assert.deepEqual(look.gearPaint, baked.recipes.gear.tq);
+});
+
+test('Mushroom Mode supports all native paints and its authored base on both outfits', () => {
+  const allowed = baked.recipes.allowedGear['mushroom-mode'];
+  const paints = baked.recipes.mappedGear['mushroom-mode'];
+  assert.deepEqual(Object.keys(paints).sort(), allowed.filter(code => code !== 'c').sort());
+  assert.equal(Object.keys(paints).length, 47);
+  assert.deepEqual(paints.td.outline, [255,60,120]);
+  assert.deepEqual(paints.td.detail, [80,220,255]);
+  for (const outfit of ['1','2']) {
+    for (const code of Object.keys(paints)) {
+      const look = bakedLook(`3:puppet-champ:${outfit}:0:mushroom-mode::${code}`);
+      assert.deepEqual(look.mappedGearPaint, paints[code], code);
+      assert.equal(look.outfit, outfit);
+    }
+    assert.equal(bakedLook(`3:puppet-champ:${outfit}:0:mushroom-mode::c`).mappedGearPaint, undefined);
+  }
+  for (const layer of baked.accessories['mushroom-mode'].components) {
+    for (const color of ['outline','detail','highlight','key']) assert.ok(layer.svg.includes('--rh-'+color));
+  }
 });
