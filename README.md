@@ -407,6 +407,9 @@ This bake uses app revision `d7fb57f17` and fighter-engine-kit
 `1df8e933292cf96eab710173ca5097d9cf1ab829`. Set `CT_REF_GEAR` to
 `Sources/CTDrillsDiagnostic/ReferenceGear` from app revision `37fb35b44` to reproduce
 the accessory artwork, including the static vector Lava Lamp.
+The build 2448 portrait fit adjustment lowers Mushroom Mode by 2 in bone-local Y and
+Witching Hour by 4, including their accessory layers. Champ’s Mushroom Mode is also
+shifted by +1 in bone-local X on both outfits. The web bake keeps the existing portrait art.
 
 The charcoal shoulder cat uses the existing gear descriptor (`charcoal-cat`) with fixed charcoal/green paint. Its static frame-zero paths are baked behind the full body, independently of head/back gear paints, on both outfits. There is no web animation clock, sprite sheet, extra request or ownership decision. The asset's optional `shoulder` catalog holds only generated vectors. This addition uses native companion geometry from app revision `351cf2587`; the pinned kit `fc1cfc20fc867fc23973b965e3c0865506abd512` has identical presentation resources to the `7007df2e70ae26c1e2ca0f0e6416582f3240717a` checkout used for the bake.
 
