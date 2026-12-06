@@ -3,7 +3,7 @@
 Run after cmd/avatarbake with --fgc pointing at the native source checkout.
 Requires Pillow and rsvg-convert at authoring time only. The deployed server needs neither.
 """
-import argparse, hashlib, io, json, math, re, subprocess
+import argparse, colorsys, hashlib, io, json, math, re, subprocess
 from pathlib import Path
 from PIL import Image, ImageChops
 
@@ -28,8 +28,8 @@ def native_recipes(root):
     palettes = {}
     for i, match in enumerate(cases):
         chunk = palette_text[match.end():cases[i+1].start() if i+1 < len(cases) else len(palette_text)]
-        colors = {m[1]: [int(m[j]) for j in range(2, 5)] for m in re.finditer(r'\b(bg|ink|accent|accent2|accent3): c\((\d+),\s*(\d+),\s*(\d+)\)', chunk)}
-        assert len(colors) == 5, (match[1], colors)
+        colors = {m[1]: [int(m[j]) for j in range(2, 5)] for m in re.finditer(r'\b(bg|panel|ink|accent|accent2|accent3): c\((\d+),\s*(\d+),\s*(\d+)\)', chunk)}
+        assert len(colors) == 6, (match[1], colors)
         palettes[match[1]] = colors
     assert len(palettes) >= 40
     skins = {}
@@ -77,8 +77,45 @@ def native_recipes(root):
     # Native Pirate Hat offers its named collection and the standard gear colours.
     allowed['pirate-hat'] = ['p0','p1','p2'] + standard_codes
     allowed['madhouse-hat'] = ['m']
+    allowed['mushroom-mode'] = standard_codes + ['m']
+
+    def rgb(hex_value):
+        value = int(hex_value, 16)
+        return [value >> 16 & 255, value >> 8 & 255, value & 255]
+
+    native_theme_paint = (root/'CTCore/ThemeGearPaint.swift').read_text()
+    mapped_themes = {}
+    for name, edge, line, top, _ in re.findall(
+            r'case \.(\w+):\s*Self\((0x[0-9A-Fa-f]+),\s*(0x[0-9A-Fa-f]+),\s*(0x[0-9A-Fa-f]+),\s*(0x[0-9A-Fa-f]+)\)',
+            native_theme_paint):
+        mapped_themes[name] = {'edge':rgb(edge), 'line':rgb(line), 'fill':rgb(top)}
+    mapped_themes['perfect'] = gear['t'+base36(order.index('perfect'))]
+    mapped_themes['fatality'] = {'edge':[230,40,20], 'line':[122,12,6], 'fill':[8,6,6], 'effect':'fire'}
+    for name, effect in [('rainbowEdition','rainbow'), ('retroWave','foil')]:
+        palette = palettes[name]
+        hue, saturation, value = colorsys.rgb_to_hsv(*(c/255 for c in palette['accent2']))
+        line = [round(c*255) for c in colorsys.hsv_to_rgb(hue, min(1, saturation*1.28), value*.75)]
+        mapped_themes[name] = {'edge':palette['accent'], 'line':line, 'fill':palette['panel'], 'effect':effect}
+    assert set(order) <= mapped_themes.keys(), set(order) - mapped_themes.keys()
+
+    def mapped_inks(recipe):
+        outline = recipe['edge'] or recipe['line']
+        detail = recipe['line']
+        effect = recipe.get('effect')
+        vivid = {'fire':[255,204,71], 'rainbow':[255,255,255], 'foil':[255,242,196]}
+        if effect:
+            detail = vivid[effect]
+        elif not recipe['edge'] or sum(k*c for k,c in zip((.2126,.7152,.0722),detail)) < .15*255:
+            detail = [round(c+(255-c)*.6) for c in outline]
+        key = [round(c*.1) for c in outline]
+        highlight = [min(255,a+b-c) for a,b,c in zip(outline,detail,key)]
+        return {'outline':outline,'detail':detail,'key':key,'highlight':highlight,'effect':effect}
+
+    mushroom_paints = {code:mapped_inks(gear[code]) for code in ('s','r','l','m')}
+    mushroom_paints.update({'t'+base36(i):mapped_inks(mapped_themes[name]) for i,name in enumerate(order)})
     return {'skins':skins,'bodySkins':{'puppet-champ':{tokens['madHouse']+'1':{'line':[255,46,62],'edge':[61,134,255],'fill':[6,7,15]}}},
-            'reserves':reserves,'gear':gear,'allowedGear':allowed}
+            'reserves':reserves,'gear':gear,'allowedGear':allowed,
+            'mappedGear':{'mushroom-mode':mushroom_paints}}
 
 
 def contours(mask, side):
