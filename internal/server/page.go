@@ -320,7 +320,7 @@ const boardScriptSource = `(function () {
       });
     }
     var refBehind = [], refNeck = [], refHand = [], refHead = [], refFront = [];
-    var compBox = null, tallBox = null, lowerGearBox = null, hasPaintMap = false, refIndex = 0;
+    var compBox = null, tallBox = null, hasPaintMap = false, refIndex = 0;
     var glowVars = { head: '--rh-glow', back: '--rb-glow', shoulder: '--rs-glow', hand: '--rn-glow' };
     [[gear, 'head'], [back, 'back'], [shoulder, 'shoulder'], [hand, 'hand']].forEach(function (pair) {
       var acc = pair[0] && refAccessory(avatarArt, src, pair[0], pair[1]);
@@ -341,7 +341,6 @@ const boardScriptSource = `(function () {
         var rect = accBounds(m, comp.size);
         if (acc.companion) compBox = unionBounds(compBox, rect);
         if (acc.tall) tallBox = unionBounds(tallBox, rect);
-        if (acc.slot === 'shoulder' && layer === 'neck') lowerGearBox = unionBounds(lowerGearBox, rect);
       });
     });
     var firstHead = src.parts.indexOf('');
@@ -367,17 +366,6 @@ const boardScriptSource = `(function () {
     if (tallBox) {
       var need = -(tallBox[1] - inset);
       if (need > 0) dy = -Math.min(need, Math.max(0, side / 2 - inset));
-    }
-    // A neck accessory can extend below the stock headshot. Retain the
-    // face and hat in the original crop and fit the worn artwork into the square.
-    if (lowerGearBox) {
-      var left = Math.min(dx, lowerGearBox[0] - inset);
-      var top = Math.min(dy, lowerGearBox[1] - inset);
-      var right = Math.max(dx + side, lowerGearBox[2] + inset);
-      var bottom = Math.max(dy + side, lowerGearBox[3] + inset);
-      side = Math.max(right - left, bottom - top);
-      dx = (left + right - side) / 2;
-      dy = top;
     }
     if (hasPaintMap) {
       var spectra = {
@@ -724,7 +712,7 @@ var scriptHash = func() string {
 // number to the far right (start with Ver .01) for each revision"; 2026-10-12: bump on
 // every merge). Deliberately NOT the build sha: one merge is one revision, however many
 // pushes it took.
-const pageVersion = ".67"
+const pageVersion = ".68"
 
 // indexHead is the page up to the opening <script>; indexTail closes it. Colours are
 // Controller Tester's default Phosphor Wave palette (CTCore/Theme.swift).
