@@ -317,16 +317,11 @@ test('ReferenceGear symbols have unique clip IDs, proper layering, and framing s
   render.render('puppet-slim', '2', 'pirate-hat', null, false, 'lunch-break', null);
   const equipped = bakedLook('3:puppet:1:8:pirate-hat,scarf,hot-dog::tq,c,c');
   const equippedId = render.render(equipped.body, equipped.outfit, equipped.gear, null, true, equipped.shoulder, equipped.hand);
-  const [x, y, width, height] = viewBoxes.get(equippedId).split(' ').map(Number);
-  for (const gear of [equipped.shoulder]) {
-    const part = baked.accessories[gear].components[0];
-    const [a,b,c,d,tx,ty] = baked.fighters.puppet.ref_fits[part.id];
-    for (const px of [0,part.size[0]]) for (const py of [0,part.size[1]]) {
-      assert.ok(x <= a*px+c*py+tx && a*px+c*py+tx <= x+width, gear+' fits across the portrait');
-      assert.ok(y <= b*px+d*py+ty && b*px+d*py+ty <= y+height, gear+' fits vertically');
-    }
-  }
-  assert.ok(markups.at(-1).includes(baked.accessories.scarf.components[0].svg.split('<path')[1].split(' style=')[0]),
+  const scarfMarkup = markups.at(-1);
+  const hatOnlyId = render.render(equipped.body, equipped.outfit, equipped.gear, null, true, null, null);
+  assert.equal(viewBoxes.get(equippedId), viewBoxes.get(hatOnlyId),
+    'a scarf uses the same close-up as the hat alone');
+  assert.ok(scarfMarkup.includes(baked.accessories.scarf.components[0].svg.split('<path')[1].split(' style=')[0]),
     'scarf vector is inserted in the equipped portrait');
   assert.equal(baked.fighters.puppet.parts.filter(part => part.includes('<!--neck-gear-->')).length, 1);
   const mushroomO1 = render.render('puppet-champ', '1', 'mushroom-mode', null, false, null, null);
