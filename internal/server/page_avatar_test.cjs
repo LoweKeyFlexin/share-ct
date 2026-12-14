@@ -323,7 +323,16 @@ test('ReferenceGear symbols have unique clip IDs, proper layering, and framing s
     'a scarf uses the same close-up as the hat alone');
   assert.ok(scarfMarkup.includes(baked.accessories.scarf.components[0].svg.split('<path')[1].split(' style=')[0]),
     'scarf vector is inserted in the equipped portrait');
+  assert.equal(baked.accessories.scarf.components.map(c => c.id).join(','), 'scarf,scarf-rear');
+  assert.equal(baked.accessories.scarf.components.map(c => c.layer).join(','), 'neck_wrap,behind');
   assert.equal(baked.fighters.puppet.parts.filter(part => part.includes('<!--neck-gear-->')).length, 1);
+  assert.equal(baked.fighters.puppet.parts.filter(part => part.includes('<!--neck-wrap-->')).length, 1);
+  const scarfRearPath = baked.accessories.scarf.components[1].svg.split('<path')[1].split(' style=')[0];
+  const scarfFrontPath = baked.accessories.scarf.components[0].svg.split('<path')[1].split(' style=')[0];
+  assert.ok(scarfMarkup.indexOf(scarfRearPath) >= 0 && scarfMarkup.indexOf(scarfRearPath) < scarfMarkup.indexOf('var(--m'),
+    'scarf rear rim draws behind the body');
+  assert.ok(scarfMarkup.indexOf(scarfFrontPath) > scarfMarkup.indexOf('var(--gm') && scarfMarkup.indexOf(scarfFrontPath) < scarfMarkup.lastIndexOf('var(--m'),
+    'scarf front wrap draws after the head/far-arm and before the near guard arm');
   const mushroomO1 = render.render('puppet-champ', '1', 'mushroom-mode', null, false, null, null);
   const mushroomO2 = render.render('puppet-champ', '2', 'mushroom-mode', null, false, null, null);
   for (const id of [mushroomO1,mushroomO2]) {
