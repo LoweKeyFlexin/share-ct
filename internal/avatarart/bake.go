@@ -826,6 +826,65 @@ func (w *writer) parts(p *posed, art artFunc) (shared, head []string, err error)
 			lastTorso = s
 		}
 	}
+	// Front neck wrap (scarf): seats after head-fill + merged layer-2 upper-arm fills, and after
+	// the far arm group in idle (hand clear of chest) so far shoulder caps/pauldrons never clip it.
+	neckWrapIdx := -1
+	for i := len(p.seq) - 1; i >= 0; i-- {
+		id := p.r.slots[p.seq[i]].ID
+		if id == "head-fill" || id == "head-side-fill" {
+			neckWrapIdx = i
+			break
+		}
+	}
+	if neckWrapIdx < 0 {
+		for i := len(p.seq) - 1; i >= 0; i-- {
+			if p.seq[i] == lastTorso {
+				neckWrapIdx = i
+				break
+			}
+		}
+	}
+	for neckWrapIdx >= 0 && neckWrapIdx+1 < len(p.seq) {
+		ns := p.seq[neckWrapIdx+1]
+		nid := p.r.slots[ns].ID
+		if p.r.slotLayers[ns] == 2 && (nid == "upper-arm-l-fill" || nid == "upper-arm-r-fill") {
+			neckWrapIdx++
+		} else {
+			break
+		}
+	}
+	if neckWrapIdx >= 0 && neckWrapIdx+1 < len(p.seq) {
+		if dg := p.r.slots[p.seq[neckWrapIdx+1]].DrawGroup; dg != nil && (*dg == "arm-l" || *dg == "arm-r") {
+			firstGrp := *dg
+			other := "arm-r"
+			if firstGrp == "arm-r" {
+				other = "arm-l"
+			}
+			runEnd := neckWrapIdx
+			for runEnd+1 < len(p.seq) {
+				ndg := p.r.slots[p.seq[runEnd+1]].DrawGroup
+				if ndg != nil && *ndg == firstGrp {
+					runEnd++
+				} else {
+					break
+				}
+			}
+			hasOtherLater := false
+			for k := runEnd + 1; k < len(p.seq); k++ {
+				if odg := p.r.slots[p.seq[k]].DrawGroup; odg != nil && *odg == other {
+					hasOtherLater = true
+					break
+				}
+			}
+			if hasOtherLater {
+				neckWrapIdx = runEnd
+			}
+		}
+	}
+	neckWrapSlot := -1
+	if neckWrapIdx >= 0 {
+		neckWrapSlot = p.seq[neckWrapIdx]
+	}
 	for _, s := range p.seq {
 		sl := p.r.slots[s]
 		if isHead(sl.ID) {
@@ -841,6 +900,9 @@ func (w *writer) parts(p *posed, art artFunc) (shared, head []string, err error)
 			shared = append(shared, run.String(), "")
 			run.Reset()
 			head = append(head, hb.String())
+			if s == neckWrapSlot {
+				run.WriteString("<!--neck-wrap-->")
+			}
 			continue
 		}
 		if p.partRect(s).intersects(w.box) {
@@ -850,6 +912,9 @@ func (w *writer) parts(p *posed, art artFunc) (shared, head []string, err error)
 		}
 		if s == lastTorso {
 			run.WriteString("<!--neck-gear-->")
+		}
+		if s == neckWrapSlot {
+			run.WriteString("<!--neck-wrap-->")
 		}
 	}
 	shared = append(shared, run.String())

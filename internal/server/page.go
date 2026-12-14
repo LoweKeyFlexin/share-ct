@@ -319,7 +319,7 @@ const boardScriptSource = `(function () {
           '<g style="filter:var(--gear-glow,none)"><g clip-path="url(#' + mask + ')">' + colored + '</g></g>';
       });
     }
-    var refBehind = [], refNeck = [], refHand = [], refHead = [], refFront = [];
+    var refBehind = [], refNeck = [], refNeckWrap = [], refHand = [], refHead = [], refFront = [];
     var compBox = null, tallBox = null, hasPaintMap = false, refIndex = 0;
     var glowVars = { head: '--rh-glow', back: '--rb-glow', shoulder: '--rs-glow', hand: '--rn-glow' };
     [[gear, 'head'], [back, 'back'], [shoulder, 'shoulder'], [hand, 'hand']].forEach(function (pair) {
@@ -335,6 +335,7 @@ const boardScriptSource = `(function () {
         var layer = comp.layer;
         if (layer === 'behind_body') layer = src.front_behind ? 'front' : 'behind';
         if (layer === 'behind') refBehind.push(piece);
+        else if (layer === 'neck_wrap') refNeckWrap.push(piece);
         else if (layer === 'neck') (acc.slot === 'hand' ? refHand : refNeck).push(piece);
         else if (layer === 'head') refHead.push(piece);
         else refFront.push(piece);
@@ -346,12 +347,18 @@ const boardScriptSource = `(function () {
     var firstHead = src.parts.indexOf('');
     var lastHead = src.parts.lastIndexOf('');
     var neckAnchor = '<!--neck-gear-->';
+    var neckWrapAnchor = '<!--neck-wrap-->';
     var hasNeckAnchor = src.parts.some(function (part) { return part.indexOf(neckAnchor) >= 0; });
+    var hasNeckWrapAnchor = src.parts.some(function (part) { return part.indexOf(neckWrapAnchor) >= 0; });
     var neckMarkup = refNeck.join('');
+    var neckWrapMarkup = refNeckWrap.join('');
     var bodyMarkup = src.parts.map(function (part, i) {
-      var chunk = part === '' ? head.shift() : part.replace(neckAnchor, neckMarkup);
+      var chunk = part === '' ? head.shift() : part.replace(neckAnchor, neckMarkup).replace(neckWrapAnchor, neckWrapMarkup);
       if (i === firstHead) chunk = (hasNeckAnchor ? '' : neckMarkup) + refHand.join('') + chunk;
-      if (i === lastHead && refHead.length) chunk = chunk + refHead.join('');
+      if (i === lastHead) {
+        if (!hasNeckWrapAnchor && neckWrapMarkup) chunk = chunk + neckWrapMarkup;
+        if (refHead.length) chunk = chunk + refHead.join('');
+      }
       return chunk;
     }).join('');
     var markup = ((catalogValue(f.back, back) || []).join('') + (catalogValue(f.shoulder, shoulder) || []).join('') + refBehind.join('') + bodyMarkup + refFront.join(''))
@@ -712,7 +719,7 @@ var scriptHash = func() string {
 // number to the far right (start with Ver .01) for each revision"; 2026-10-12: bump on
 // every merge). Deliberately NOT the build sha: one merge is one revision, however many
 // pushes it took.
-const pageVersion = ".68"
+const pageVersion = ".69"
 
 // indexHead is the page up to the opening <script>; indexTail closes it. Colours are
 // Controller Tester's default Phosphor Wave palette (CTCore/Theme.swift).

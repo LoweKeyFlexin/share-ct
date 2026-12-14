@@ -183,6 +183,8 @@ func refComponentsFor(id string, spec refItemSpec) []refCompDef {
 		layer = "behind"
 	case spec.behindBody:
 		layer = "behind_body"
+	case id == "scarf":
+		layer = "neck_wrap"
 	case spec.neck:
 		layer = "neck"
 	case spec.slot == "hand" && spec.artwork:
@@ -192,11 +194,29 @@ func refComponentsFor(id string, spec refItemSpec) []refCompDef {
 	if id == "mushroom-mode" || id == "witching-hour" {
 		comps = append(comps, refCompDef{id: id + "-rear", key: "rear", layer: "behind", bone: "head"})
 	}
+	if id == "scarf" {
+		comps = append(comps, refCompDef{id: id + "-rear", key: "rear", layer: "behind", bone: "torso"})
+	}
 	if id == "witching-hour" {
 		comps = append(comps, refCompDef{id: id + "-bat", key: "bat", layer: "head", bone: "head"})
 	}
 	if id == "lava-lamp" {
 		comps = append(comps, refCompDef{id: id + "-blobs", key: "blobs", layer: "front", bone: "torso"})
+	}
+	return comps
+}
+
+func refComponentsForEntry(id string, spec refItemSpec, entry refCatalogEntry) []refCompDef {
+	comps := refComponentsFor(id, spec)
+	if id == "lava-lamp" {
+		if _, hasBlobs := entry.Components["blobs"]; !hasBlobs {
+			comps = []refCompDef{{id: id, key: "art", layer: "front", bone: "torso"}}
+			for _, piece := range []string{"wax-a", "wax-b", "wax-c", "front"} {
+				if _, ok := entry.Components[piece]; ok {
+					comps = append(comps, refCompDef{id: id + "-" + piece, key: piece, layer: "front", bone: "torso"})
+				}
+			}
+		}
 	}
 	return comps
 }
@@ -247,21 +267,27 @@ func bakeReferenceGear(dir string, out *Output, poses map[string]*posed, boxes m
 			continue
 		}
 		spec := specs[id]
-		defs := refComponentsFor(id, spec)
+		defs := refComponentsForEntry(id, spec, entry)
+		useArtwork := spec.artwork
 		var vdoc *vecDoc
-		if !spec.artwork {
-			var doc vecDoc
-			if err := readJSON(filepath.Join(dir, id, "parts.vec.json"), &doc); err != nil {
-				return fmt.Errorf("reference gear %s: %w", id, err)
+		if !useArtwork {
+			vecPath := filepath.Join(dir, id, "parts.vec.json")
+			if _, statErr := os.Stat(vecPath); os.IsNotExist(statErr) && id == "lava-lamp" {
+				useArtwork = true
+			} else {
+				var doc vecDoc
+				if err := readJSON(vecPath, &doc); err != nil {
+					return fmt.Errorf("reference gear %s: %w", id, err)
+				}
+				if doc.Format != "puppet-part-vectors" || doc.SchemaVersion != 1 {
+					return fmt.Errorf("reference gear %s: unsupported vector format", id)
+				}
+				vdoc = &doc
 			}
-			if doc.Format != "puppet-part-vectors" || doc.SchemaVersion != 1 {
-				return fmt.Errorf("reference gear %s: unsupported vector format", id)
-			}
-			vdoc = &doc
 		}
 
 		prefix := ""
-		if spec.tintable {
+		if spec.tintable && !useArtwork {
 			prefix = slotVarPrefix(spec.slot)
 		}
 		var comps []AccessoryComponent
@@ -272,7 +298,7 @@ func bakeReferenceGear(dir string, out *Output, poses map[string]*posed, boxes m
 			}
 			var svg string
 			var err error
-			if spec.artwork {
+			if useArtwork {
 				svg, err = tracePNGToSVG(filepath.Join(dir, id, cd.key+".png"), id == "chef-hat")
 			} else {
 				artKey := cd.key + ".png"
@@ -350,6 +376,9 @@ func bakeReferenceGear(dir string, out *Output, poses map[string]*posed, boxes m
 			pending := make(map[string][6]float64, len(defs))
 			for _, cd := range defs {
 				raw := record[cd.id]
+				if len(raw) != 6 && id == "lava-lamp" {
+					raw = record[id]
+				}
 				if len(raw) != 6 {
 					allReady = false
 					break
