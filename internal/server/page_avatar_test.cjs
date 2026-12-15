@@ -217,9 +217,9 @@ test('complete gear and limited look above the old 64-byte cap keeps its paint',
   delete art.recipes;
 });
 
-test('all 77 ReferenceGear accessories resolve across all 14 fighters and both outfits', () => {
+test('all 82 ReferenceGear accessories resolve across all 14 fighters and both outfits', () => {
   const ids = Object.keys(baked.accessories || {});
-  assert.equal(ids.length, 77);
+  assert.equal(ids.length, 82);
   for (const body of Object.keys(baked.fighters)) {
     for (const outfit of ['1', '2']) {
       for (const id of ids) {

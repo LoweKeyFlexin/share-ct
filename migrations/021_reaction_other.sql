@@ -3,7 +3,7 @@ CREATE TABLE submissions_021 (
     id                    INTEGER PRIMARY KEY,
     player_id             TEXT    NOT NULL REFERENCES players(id) ON DELETE CASCADE,
     client_id             TEXT    NOT NULL,
-    source                TEXT    NOT NULL CHECK (source IN ('touch', 'pad', 'keyboard', 'other')),
+    source                TEXT    NOT NULL CHECK (source IN ('touch', 'pad', 'keyboard', 'mouse', 'other')),
     best_ms               REAL    NOT NULL CHECK (best_ms >= 100.0 AND best_ms <= 3333.34),
     avg_ms                REAL    NOT NULL,
     accuracy              REAL    NOT NULL CHECK (accuracy >= 0 AND accuracy <= 1),
@@ -21,7 +21,10 @@ CREATE TABLE submissions_021 (
     trace                 TEXT,
     created_at            INTEGER NOT NULL,
     reaction_crown_earned INTEGER NOT NULL DEFAULT 0 CHECK (reaction_crown_earned IN (0, 1)),
-    input_kind TEXT CHECK (input_kind IS NULL OR (source = 'other' AND input_kind IN ('mouse','pencil'))),
+    -- Pre-021 awards could be carried onto a later submission on another board.
+    -- Preserve those receipts separately without assigning them a new colour.
+    source_crown_earned INTEGER NOT NULL DEFAULT 0 CHECK (source_crown_earned IN (0,1)),
+    input_kind TEXT CHECK (input_kind IS NULL OR (source = 'other' AND input_kind = 'pencil')),
     UNIQUE (player_id, client_id)
 );
 INSERT INTO submissions_021 (

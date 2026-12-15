@@ -11,8 +11,8 @@ import (
 	"github.com/LoweKeyFlexin/share-ct/internal/players"
 )
 
-// Other has standings but does not qualify for the monthly crown.
-var crownSources = []string{"touch", "pad", "keyboard"}
+// Only the individual boards can award a crown.
+var crownSources = []string{"touch", "pad", "keyboard", "mouse", "other"}
 
 const sourceOther = "other"
 
@@ -20,7 +20,7 @@ const sourceOther = "other"
 // needs to infer hardware from a display label.
 func submissionBoard(source string) string {
 	switch source {
-	case "pencil", "mouse":
+	case "pencil":
 		return sourceOther
 	default:
 		return source
@@ -38,9 +38,6 @@ func ValidBoardSource(s string) bool { return s == SourceAll || ValidSource(s) }
 
 // ValidSource reports whether s is an individual board.
 func ValidSource(s string) bool {
-	if s == sourceOther {
-		return true
-	}
 	for _, v := range crownSources {
 		if v == s {
 			return true
@@ -149,7 +146,7 @@ func (s *Store) Insert(ctx context.Context, sub *Submission) (created bool, err 
 		}
 		sub.ID, sub.CreatedAt, created = id, now, true
 	} else {
-		const existing = `SELECT id, source, created_at, reaction_crown_earned FROM submissions WHERE player_id = ? AND client_id = ?`
+		const existing = `SELECT id, source, created_at, source_crown_earned FROM submissions WHERE player_id = ? AND client_id = ?`
 		row := tx.QueryRowContext(ctx, existing, sub.PlayerID, sub.ClientID)
 		if err := row.Scan(&sub.ID, &sub.Source, &sub.CreatedAt, &sub.ReactionCrownEarned); err != nil {
 			return false, fmt.Errorf("select existing submission: %w", err)
@@ -159,15 +156,15 @@ func (s *Store) Insert(ctx context.Context, sub *Submission) (created bool, err 
 	// the SAME transaction that admits this score. The ordinary all-time held
 	// rank is a different board. A retained true bit survives a lost-response
 	// retry after the player is overtaken; no names or short suffixes identify them.
-	if sub.Source != sourceOther && !sub.ReactionCrownEarned {
+	if !sub.ReactionCrownEarned {
 		// A later accepted run can restore an award whose client was terminated
 		// before its deferred local ownership write. It is the authenticated
 		// account's retained achievement, not a fresh claim on the current rank.
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM submissions WHERE player_id = ? AND reaction_crown_earned = 1)`, sub.PlayerID).Scan(&sub.ReactionCrownEarned); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM submissions WHERE player_id = ? AND source = ? AND source_crown_earned = 1)`, sub.PlayerID, sub.Source).Scan(&sub.ReactionCrownEarned); err != nil {
 			return false, fmt.Errorf("read retained reaction leader: %w", err)
 		}
 	}
-	if sub.Source != sourceOther && !sub.ReactionCrownEarned {
+	if !sub.ReactionCrownEarned {
 		q := `WITH best AS (` + bestPerPlayer(SortFastest, sub.Source) + `)
 		  SELECT b.player_id FROM best b WHERE b.rn = 1
 		  ORDER BY ` + orderBy(SortFastest, "b.") + ` LIMIT 1`
@@ -181,7 +178,7 @@ func (s *Store) Insert(ctx context.Context, sub *Submission) (created bool, err 
 		}
 	}
 	if sub.ReactionCrownEarned {
-		if _, err := tx.ExecContext(ctx, `UPDATE submissions SET reaction_crown_earned = 1 WHERE id = ? AND player_id = ?`, sub.ID, sub.PlayerID); err != nil {
+		if _, err := tx.ExecContext(ctx, `UPDATE submissions SET source_crown_earned = 1 WHERE id = ? AND player_id = ?`, sub.ID, sub.PlayerID); err != nil {
 			return false, fmt.Errorf("carry reaction leader receipt: %w", err)
 		}
 	}

@@ -17,7 +17,7 @@ const boardScriptSource = `(function () {
   var FRAME_MS = 1000 / 60;
   // One view, not a source crossed with a sort. The three the page offers are RECENT (the
   // feed), FASTEST and HIGH SCORE (both the mixed board, differing only in what ranks it).
-  // Per-input boards still exist on the API — source=touch|pad|keyboard|other — and can come back
+  // Per-input boards still exist on the API — source=touch|pad|keyboard|mouse|other — and can come back
   // as a filter when there are enough players to make three separate boards worth reading.
   var state = { view: 'recent', drill: '', mode: 'endless' };
   var loadGeneration = 0;

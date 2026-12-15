@@ -2,16 +2,16 @@ package leaderboard
 
 import "testing"
 
-func TestOtherRanksKindsTogetherWithoutCrown(t *testing.T) {
+func TestOtherRanksKindsTogetherWithOneCrown(t *testing.T) {
 	h := newHarness(t)
-	for i, kind := range []string{"pencil", "mouse", "other"} {
+	for i, kind := range []string{"pencil", "other"} {
 		id, token := h.player()
 		ms := 200 + float64(i)*10
 		body := trial(kind, kind, []float64{ms, ms + 1, ms + 2}, 0)
-		body["device_label"] = []string{"Apple Pencil", "Trackball", "Adaptive device"}[i]
+		body["device_label"] = []string{"Apple Pencil", "Adaptive device"}[i]
 		for _, code := range []int{201, 200} {
 			rec, out := h.submit(token, body)
-			if rec.Code != code || out["rank"] != float64(i+1) || out["reaction_crown_earned"] != false {
+			if rec.Code != code || out["rank"] != float64(i+1) || out["reaction_crown_earned"] != (i == 0) || out["reaction_crown_source"] != "other" {
 				t.Fatalf("%s %d %v", kind, rec.Code, out)
 			}
 		}
@@ -26,16 +26,44 @@ func TestOtherRanksKindsTogetherWithoutCrown(t *testing.T) {
 	}
 	for _, src := range []string{"other", "all"} {
 		rows := h.board("?source=" + src)
-		if len(rows) != 3 || rows[0]["source"] != "other" || rows[0]["device_label"] != "Apple Pencil" {
+		if len(rows) != 2 || rows[0]["source"] != "other" || rows[0]["device_label"] != "Apple Pencil" {
 			t.Fatalf("%v", rows)
 		}
 	}
-	if rows, _ := h.recent("?source=other"); len(rows) != 3 {
+	if rows, _ := h.recent("?source=other"); len(rows) != 2 {
 		t.Fatal(rows)
 	}
 	for _, src := range crownSources {
+		if src == "other" {
+			continue
+		}
 		if rows := h.board("?source=" + src); len(rows) != 0 {
 			t.Fatal(rows)
 		}
+	}
+}
+
+func TestMouseCrownIsIndependentAndPrivate(t *testing.T) {
+	h := newHarness(t)
+	_, a := h.player()
+	_, b := h.player()
+	h.submit(b, trial("keys", "keyboard", []float64{200, 203, 206}, 0))
+	h.submit(a, trial("ball", "mouse", []float64{180, 183, 186}, 0))
+	_, lost := h.submit(a, trial("slower", "keyboard", []float64{250, 252, 253}, 0))
+	if lost["reaction_crown_earned"] != false {
+		t.Fatal(lost)
+	}
+	_, win := h.submit(a, trial("faster", "keyboard", []float64{170, 172, 173}, 0))
+	if win["reaction_crown_earned"] != true {
+		t.Fatal(win)
+	}
+	_, own := h.do("GET", "/v1/board?source=mouse", "", a, "")
+	awards := own["reaction_crowns"].(map[string]any)
+	if len(awards) != 2 || awards["mouse"] == nil || awards["keyboard"] == nil {
+		t.Fatal(own)
+	}
+	_, public := h.do("GET", "/v1/board?source=all", "", "", "")
+	if public["reaction_crowns"] != nil {
+		t.Fatal(public)
 	}
 }

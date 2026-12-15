@@ -77,7 +77,7 @@ func TestRecentSourceFiltersBeforeLimit(t *testing.T) {
 
 func TestRecentRejectsUnknownSourceAndBadLimit(t *testing.T) {
 	hs := newHarness(t)
-	for _, query := range []string{"?source=mouse", "?source=all", "?limit=abc", "?limit=0"} {
+	for _, query := range []string{"?source=unknown", "?source=all", "?limit=abc", "?limit=0"} {
 		rec, out := hs.do("GET", "/v1/recent"+query, "", "", "")
 		if rec.Code != 400 || out["error"] != "bad_request" || out["reason"] == nil {
 			t.Errorf("%s: got %d %s, want 400 bad_request with reason", query, rec.Code, rec.Body.String())
