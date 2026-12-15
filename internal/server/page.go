@@ -17,7 +17,7 @@ const boardScriptSource = `(function () {
   var FRAME_MS = 1000 / 60;
   // One view, not a source crossed with a sort. The three the page offers are RECENT (the
   // feed), FASTEST and HIGH SCORE (both the mixed board, differing only in what ranks it).
-  // Per-input boards still exist on the API — source=touch|pad|keyboard — and can come back
+  // Per-input boards still exist on the API — source=touch|pad|keyboard|other — and can come back
   // as a filter when there are enough players to make three separate boards worth reading.
   var state = { view: 'recent', drill: '', mode: 'endless' };
   var loadGeneration = 0;
@@ -719,7 +719,7 @@ var scriptHash = func() string {
 // number to the far right (start with Ver .01) for each revision"; 2026-10-12: bump on
 // every merge). Deliberately NOT the build sha: one merge is one revision, however many
 // pushes it took.
-const pageVersion = ".69"
+const pageVersion = ".70"
 
 // indexHead is the page up to the opening <script>; indexTail closes it. Colours are
 // Controller Tester's default Phosphor Wave palette (CTCore/Theme.swift).
@@ -979,7 +979,7 @@ const indexHead = `<!doctype html>
   <footer>
     <p>Reaction Test boards rank by the <strong>fastest single attempt</strong>. An exact tie goes to whoever set it first.</p>
     <p>Reaction scores are recomputed on the server from attempt timings. Endless scores count successful active reactions; correct non-actions earn no points. Arcade ranks clears by time and partial attempts by whole enemies defeated, with consistency and clear-time bonus points. No accounts, no tracking; erase your data from the app.</p>
-    <p class="note">Touch, keyboard and gamepads all have their own latency.</p>
+    <p class="note">Touch, keyboards, gamepads and other inputs each have their own latency.</p>
   </footer>
 </main>
 <script>`

@@ -31,7 +31,7 @@ func (s *Store) ReactionCrown(ctx context.Context, playerID string) (*ReactionCr
 		return &receipt, tx.Commit()
 	}
 	since := s.now().Unix() - int64(thirtyDays/time.Second)
-	for _, source := range Sources {
+	for _, source := range crownSources {
 		q := `WITH best AS (` + bestPerPlayer(SortFastest, source) + `)
           SELECT b.player_id, b.id FROM best b WHERE b.rn = 1
           ORDER BY ` + orderBy(SortFastest, "b.") + ` LIMIT 1`

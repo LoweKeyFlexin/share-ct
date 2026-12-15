@@ -7,7 +7,7 @@ import (
 )
 
 func TestAuthenticatedBoardCertifiesExistingLeaderWithoutAnotherSubmission(t *testing.T) {
-	for _, source := range Sources {
+	for _, source := range crownSources {
 		t.Run(source, func(t *testing.T) {
 			hs := newHarness(t)
 			leaderID, leader := hs.player()

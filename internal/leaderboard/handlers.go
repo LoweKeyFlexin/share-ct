@@ -116,7 +116,7 @@ func Validate(req *SubmitRequest) (TrialScore, string) {
 	switch {
 	case req.ClientID == "" || len(req.ClientID) > maxClientIDLen:
 		return TrialScore{}, "client_id"
-	case !ValidSource(req.Source):
+	case !ValidSource(submissionBoard(req.Source)):
 		return TrialScore{}, "source"
 	case !players.ValidPlatform(req.Platform):
 		return TrialScore{}, "platform"
@@ -205,7 +205,7 @@ type Board struct {
 	PlayerCount   int                   `json:"player_count"`
 }
 
-// board is GET /v1/board?source=touch|pad|keyboard&window=all|30d&sort=fastest|score&limit=50.
+// board is GET /v1/board?source=touch|pad|keyboard|other|all&window=all|30d&sort=fastest|score&limit=50.
 // Every parameter has a default and every unknown value is a 400 naming it; sort in
 // particular never falls back, because a typo that quietly returned a different order
 // would be indistinguishable from the board being wrong.
@@ -253,7 +253,7 @@ func (m *Module) board(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	source := q.Get("source")
 	if source == "" {
-		source = Sources[0]
+		source = "touch"
 	}
 	// The READ side accepts the mixed board; the SUBMIT side still does not - a score
 	// may never arrive without naming its input.

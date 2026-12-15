@@ -11,23 +11,37 @@ import (
 	"github.com/LoweKeyFlexin/share-ct/internal/players"
 )
 
-// Sources are the three boards. They never share a ranking: a phone screen, a pad's
-// switch travel and a keyboard's scan matrix add different fixed latencies, so one board
-// would rank hardware, not people.
-var Sources = []string{"touch", "pad", "keyboard"}
+// Other has standings but does not qualify for the monthly crown.
+var crownSources = []string{"touch", "pad", "keyboard"}
 
-// SourceAll is a BOARD, not a source. A submission always names one of Sources; "all"
-// asks for the three mixed into one ranking, which is the board Aaron wants as the
+const sourceOther = "other"
+
+// Keep the submitted kind separate from its board so a future split never
+// needs to infer hardware from a display label.
+func submissionBoard(source string) string {
+	switch source {
+	case "pencil", "mouse":
+		return sourceOther
+	default:
+		return source
+	}
+}
+
+// SourceAll is a BOARD, not a source. A submission always names a supported input; "all"
+// asks for all inputs mixed into one ranking, which is the board Aaron wants as the
 // default: "I need it to show touch, pad and keyboard all in one." ValidSource stays
 // the submit-side gate and does NOT accept it — a score may never arrive sourceless.
 const SourceAll = "all"
 
-// ValidBoardSource is the READ side: the three sources plus the mixed board.
+// ValidBoardSource is the READ side: all sources plus the mixed board.
 func ValidBoardSource(s string) bool { return s == SourceAll || ValidSource(s) }
 
-// ValidSource reports whether s is one of touch, pad, keyboard.
+// ValidSource reports whether s is an individual board.
 func ValidSource(s string) bool {
-	for _, v := range Sources {
+	if s == sourceOther {
+		return true
+	}
+	for _, v := range crownSources {
 		if v == s {
 			return true
 		}
@@ -105,16 +119,22 @@ func (s *Store) Insert(ctx context.Context, sub *Submission) (created bool, err 
 	}
 	defer func() { _ = tx.Rollback() }()
 
+	kind := sub.Source
+	sub.Source = submissionBoard(kind)
+	var inputKind any
+	if kind != sub.Source {
+		inputKind = kind
+	}
 	const insert = `INSERT INTO submissions (
 	    player_id, client_id, source, best_ms, avg_ms, accuracy, score, attempts_ms, misfires,
 	    client_best_ms, client_avg_ms, client_accuracy, client_score,
-	    app_build, platform, device_model, device_label, created_at)
-	  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	    app_build, platform, device_model, device_label, created_at, input_kind)
+	  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	  ON CONFLICT (player_id, client_id) DO NOTHING`
 	res, err := tx.ExecContext(ctx, insert,
 		sub.PlayerID, sub.ClientID, sub.Source, sub.BestMs, sub.AvgMs, sub.Accuracy, sub.Score, string(attempts), sub.Misfires,
 		sub.ClientBestMs, sub.ClientAvgMs, sub.ClientAccuracy, sub.ClientScore,
-		sub.AppBuild, sub.Platform, nullable(sub.DeviceModel), nullable(sub.DeviceLabel), now)
+		sub.AppBuild, sub.Platform, nullable(sub.DeviceModel), nullable(sub.DeviceLabel), now, inputKind)
 	if err != nil {
 		return false, fmt.Errorf("insert submission: %w", err)
 	}
@@ -139,7 +159,7 @@ func (s *Store) Insert(ctx context.Context, sub *Submission) (created bool, err 
 	// the SAME transaction that admits this score. The ordinary all-time held
 	// rank is a different board. A retained true bit survives a lost-response
 	// retry after the player is overtaken; no names or short suffixes identify them.
-	if !sub.ReactionCrownEarned {
+	if sub.Source != sourceOther && !sub.ReactionCrownEarned {
 		// A later accepted run can restore an award whose client was terminated
 		// before its deferred local ownership write. It is the authenticated
 		// account's retained achievement, not a fresh claim on the current rank.
@@ -147,7 +167,7 @@ func (s *Store) Insert(ctx context.Context, sub *Submission) (created bool, err 
 			return false, fmt.Errorf("read retained reaction leader: %w", err)
 		}
 	}
-	if !sub.ReactionCrownEarned {
+	if sub.Source != sourceOther && !sub.ReactionCrownEarned {
 		q := `WITH best AS (` + bestPerPlayer(SortFastest, sub.Source) + `)
 		  SELECT b.player_id FROM best b WHERE b.rn = 1
 		  ORDER BY ` + orderBy(SortFastest, "b.") + ` LIMIT 1`
@@ -276,7 +296,7 @@ var qualifiedSQL = `(
 func bestPerPlayer(sort, source string) string {
 	where := "s.source = ? AND s.created_at >= ? AND " + qualifiedSQL
 	if source == SourceAll {
-		// The mixed board ranks a player's best across all three inputs, so the partition
+		// The mixed board ranks a player's best across all inputs, so the partition
 		// stays per-player and only the filter widens. A player appears once, with whichever
 		// input produced the row the metric selects — which is why the row carries its own
 		// source: on this board the input is data, not a heading.

@@ -194,7 +194,7 @@ func TestSubmitRejects(t *testing.T) {
 		{"score inflated", func(b map[string]any) { b["score"] = 2500 }, "score_mismatch"},
 		{"best not the minimum", func(b map[string]any) { b["best_ms"] = 205 }, "best_ms_mismatch"},
 		{"no client id", func(b map[string]any) { b["client_id"] = "  " }, "client_id"},
-		{"unknown source", func(b map[string]any) { b["source"] = "mouse" }, "source"},
+		{"unknown source", func(b map[string]any) { b["source"] = "unknown" }, "source"},
 		{"unknown platform", func(b map[string]any) { b["platform"] = "web" }, "platform"},
 		{"no app build", func(b map[string]any) { b["app_build"] = "" }, "app_build"},
 		{"device label too long", func(b map[string]any) { b["device_label"] = strings.Repeat("x", maxDeviceLen+1) }, "device"},
