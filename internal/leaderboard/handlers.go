@@ -94,10 +94,11 @@ type SubmitRequest struct {
 // rank and board_size are on the source's all-time board in its default (fastest)
 // order, so they agree with what a bare GET /v1/board shows.
 type SubmitResponse struct {
-	ReactionCrownEarned bool  `json:"reaction_crown_earned"`
-	SubmissionID        int64 `json:"submission_id"`
-	Rank                int   `json:"rank"`
-	BoardSize           int   `json:"board_size"`
+	ReactionCrownSource string `json:"reaction_crown_source"`
+	ReactionCrownEarned bool   `json:"reaction_crown_earned"`
+	SubmissionID        int64  `json:"submission_id"`
+	Rank                int    `json:"rank"`
+	BoardSize           int    `json:"board_size"`
 }
 
 // Validate checks req against the app's own rules, trimming its strings in place, and
@@ -116,7 +117,7 @@ func Validate(req *SubmitRequest) (TrialScore, string) {
 	switch {
 	case req.ClientID == "" || len(req.ClientID) > maxClientIDLen:
 		return TrialScore{}, "client_id"
-	case !ValidSource(req.Source):
+	case !ValidSource(submissionBoard(req.Source)):
 		return TrialScore{}, "source"
 	case !players.ValidPlatform(req.Platform):
 		return TrialScore{}, "platform"
@@ -192,20 +193,21 @@ func (m *Module) submit(w http.ResponseWriter, r *http.Request) {
 	if created {
 		status = http.StatusCreated
 	}
-	httpx.WriteJSON(w, status, SubmitResponse{SubmissionID: sub.ID, Rank: rank, BoardSize: size, ReactionCrownEarned: sub.ReactionCrownEarned})
+	httpx.WriteJSON(w, status, SubmitResponse{SubmissionID: sub.ID, Rank: rank, BoardSize: size, ReactionCrownSource: sub.Source, ReactionCrownEarned: sub.ReactionCrownEarned})
 }
 
 // Board is the GET /v1/board response (design brief §D). Entries is always a JSON
 // array, never null.
 type Board struct {
-	ReactionCrown *ReactionCrownReceipt `json:"reaction_crown,omitempty"`
-	Source        string                `json:"source"`
-	Window        string                `json:"window"`
-	Entries       []Entry               `json:"entries"`
-	PlayerCount   int                   `json:"player_count"`
+	ReactionCrowns map[string]ReactionCrownReceipt `json:"reaction_crowns,omitempty"`
+	ReactionCrown  *ReactionCrownReceipt           `json:"reaction_crown,omitempty"`
+	Source         string                          `json:"source"`
+	Window         string                          `json:"window"`
+	Entries        []Entry                         `json:"entries"`
+	PlayerCount    int                             `json:"player_count"`
 }
 
-// board is GET /v1/board?source=touch|pad|keyboard&window=all|30d&sort=fastest|score&limit=50.
+// board is GET /v1/board?source=touch|pad|keyboard|mouse|other|all&window=all|30d&sort=fastest|score&limit=50.
 // Every parameter has a default and every unknown value is a 400 naming it; sort in
 // particular never falls back, because a typo that quietly returned a different order
 // would be indistinguishable from the board being wrong.
@@ -253,7 +255,7 @@ func (m *Module) board(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	source := q.Get("source")
 	if source == "" {
-		source = Sources[0]
+		source = "touch"
 	}
 	// The READ side accepts the mixed board; the SUBMIT side still does not - a score
 	// may never arrive without naming its input.
@@ -299,7 +301,7 @@ func (m *Module) board(w http.ResponseWriter, r *http.Request) {
 	}
 	result := Board{Source: source, Window: window, Entries: entries, PlayerCount: count}
 	if player, authenticated := players.FromContext(r.Context()); authenticated {
-		result.ReactionCrown, err = m.store.ReactionCrown(r.Context(), player.ID)
+		result.ReactionCrowns, result.ReactionCrown, err = m.store.ReactionCrowns(r.Context(), player.ID)
 		if err != nil {
 			httpx.WriteError(w, http.StatusInternalServerError, "internal")
 			return

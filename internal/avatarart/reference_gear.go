@@ -65,6 +65,7 @@ var (
 	refVectorHead = []string{
 		"mushroom-mode", "under-construction", "witching-hour", "banana-guard", "fish-out-of-water",
 		"light-bulb", "top-hat", "santa-hat", "propeller-hat", "flame-crown", "lightning-crown",
+		"red-lightning-crown", "green-lightning-crown", "purple-lightning-crown", "gold-lightning-crown", "pink-lightning-crown",
 		"cat-ears", "headphones", "crescent-moon-sunglasses", "heart-sunglasses",
 	}
 	refArtworkHead = []string{

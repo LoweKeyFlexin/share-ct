@@ -35,6 +35,8 @@ type Bests struct {
 	Touch    *ScoreSummary `json:"touch"`
 	Pad      *ScoreSummary `json:"pad"`
 	Keyboard *ScoreSummary `json:"keyboard"`
+	Mouse    *ScoreSummary `json:"mouse,omitempty"`
+	Other    *ScoreSummary `json:"other,omitempty"`
 }
 
 // Set stores s under its source name; an unknown source is ignored.
@@ -46,6 +48,10 @@ func (b *Bests) Set(source string, s *ScoreSummary) {
 		b.Pad = s
 	case "keyboard":
 		b.Keyboard = s
+	case "mouse":
+		b.Mouse = s
+	case "other":
+		b.Other = s
 	}
 }
 

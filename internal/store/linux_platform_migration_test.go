@@ -96,7 +96,7 @@ func TestLinuxPlatformMigrationPreservesRowsAndAcceptsLinuxAcrossScoreTables(t *
 		}
 	}
 
-	if result, err := s.Migrate(ctx, migrations.FS); err != nil || result.Applied != 2 || result.To != 20 {
+	if result, err := s.Migrate(ctx, migrations.FS); err != nil || result.Applied != 3 || result.To != 21 {
 		t.Fatalf("upgrade with existing Endless and Arcade rows: %+v %v", result, err)
 	}
 	for _, table := range autoincrementTables {
@@ -105,7 +105,7 @@ func TestLinuxPlatformMigrationPreservesRowsAndAcceptsLinuxAcrossScoreTables(t *
 			t.Fatalf("%s lost existing row or ID sequence: id=%d seq=%d err=%v", table, id, seq, err)
 		}
 	}
-	if result, err := s.Migrate(ctx, migrations.FS); err != nil || result.Applied != 0 || result.To != 20 {
+	if result, err := s.Migrate(ctx, migrations.FS); err != nil || result.Applied != 0 || result.To != 21 {
 		t.Fatalf("second migration: %+v %v", result, err)
 	}
 	var integrity string

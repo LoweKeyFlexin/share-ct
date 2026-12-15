@@ -44,7 +44,7 @@ func TestReactionCrownPersistsOnIdempotentRetryAfterLosingLeadAndWindow(t *testi
 }
 
 func TestReactionCrownIsSourceSpecificAndCannotBeClaimedByRequest(t *testing.T) {
-	for _, source := range Sources {
+	for _, source := range crownSources {
 		t.Run(source, func(t *testing.T) {
 			hs := newHarness(t)
 			_, leader := hs.player()

@@ -4,7 +4,7 @@ The online side of **Controller Tester FGC** (iOS, iPadOS, macOS). Opt-in, beta.
 
 Ships in this order:
 
-1. **Reaction leaderboard**: best reaction-test scores by input source (touch, pad, keyboard).
+1. **Reaction leaderboard**: best reaction-test scores by input source (touch, pad, keyboard, mouse, other).
 2. Shared controller layouts.
 3. Shared combos.
 
@@ -112,7 +112,7 @@ player's id.
 | `GET /healthz` | – | `200` `ok` after `SELECT 1`; `503` otherwise. |
 | `GET /` | – | The board page: one HTML document, inline CSS, one inline script (CSP hash-pinned) that fetches `/v1/board`. |
 | `POST /v1/players` | – | `201 {player_id, token}` |
-| `GET /v1/players/{id}` | – | `200 {player_id, player_short, display_name, platform, best:{touch,pad,keyboard}, submissions, created_at}` |
+| `GET /v1/players/{id}` | – | `200 {player_id, player_short, display_name, platform, best:{touch,pad,keyboard,mouse?,other?}, submissions, created_at}` |
 | `PATCH /v1/players/{id}` | bearer, own id | `200 {player_id, player_short, display_name, platform}` |
 | `PUT /v1/players/{id}/avatar` | bearer, own id | body `{"avatar": "<descriptor>" \| null}`; `200 {avatar}` with what was stored. The descriptor is ids only, never an image: `1:<fighter>:<outfit 1-9>:<color 0-9>[:<gear>[,<gear>…]]`, ids `[a-z0-9-]{1,32}`, at most 4 gear, at most 64 bytes. Anything else is stored as null, never an error. Board rows (`GET /v1/board`, `/v1/recent`, `/v1/drills/board`) carry the player's current `avatar` or null. |
 | `DELETE /v1/players/{id}` | bearer, own id | `204`, the player and every submission erased; `404` when the id is unknown, an already-erased player included, which the app treats as finished too |
@@ -224,7 +224,7 @@ Bounds, each a 422 `reason`:
 | `implausible` | every sample in `[100, 3000]` ms (the app discards anything else before it is a sample); `min(attempts_ms)` inside the app's high-score band, 10–200 frames (`166.7`–`3333.3` ms), under which the app itself writes no PB |
 | `best_ms_mismatch` | `best_ms` is not `min(attempts_ms)` |
 | `score_mismatch` | `score` is not what `scoreTrial` gives for these attempts |
-| `client_id`, `source`, `platform`, `app_build`, `device` | missing, unknown or too long (`source` is `touch`, `pad` or `keyboard`) |
+| `client_id`, `source`, `platform`, `app_build`, `device` | missing, unknown or too long (`source` is `touch`, `pad`, `keyboard`, `mouse`, `pencil` or `other`) |
 
 `client_id` is the app's `RTScore.id`: resubmitting it answers `200` with the original
 row, so a retry after a dropped connection never double-posts. Limits: 10 submits a
@@ -241,8 +241,7 @@ curl -sS 'https://ct.bond-haus.com/v1/board?source=pad&window=30d&sort=fastest&l
 ```
 
 `source` defaults to `touch`, `window` (`all` or `30d`) to `all`, `sort` to `fastest`,
-`limit` to 50 (max 100). One row per player, their winning submission under the sort. The
-three sources never share a ranking. `entries` is always an array.
+`limit` to 50 (max 100). One row per player, their winning submission under the sort. Use `source=all` to mix inputs. Mouse ranks separately. Apple Pencil ranks under Other while retaining its input kind. Each individual board has a separate rolling 30-day fastest Lightning Crown. Accepted scores identify the board in `reaction_crown_source`. Authenticated board reads include earned receipts in `reaction_crowns` keyed by board. The mixed board has no separate award. `entries` is always an array.
 
 | `sort` | order |
 | --- | --- |
