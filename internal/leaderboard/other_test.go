@@ -67,3 +67,32 @@ func TestMouseCrownIsIndependentAndPrivate(t *testing.T) {
 		t.Fatal(public)
 	}
 }
+
+func TestFootControllerLabelsRespectSubmittedBoard(t *testing.T) {
+	for _, tc := range []struct{ source, label, want string }{
+		{"other", "VARMILO FHG03", "Varmilo FHG03 Foot Controller"},
+		{"other", "VARMILO FFG04", "Varmilo FFG04 Foot Controller"},
+		{"other", "VARMILO FIG04", "Varmilo FIG04 Foot Controller"},
+		{"other", "Varmilo FIG04 Foot Controller", "Varmilo FIG04 Foot Controller"},
+		{"keyboard", "VARMILO FIG04", "VARMILO FIG04"},
+		{"mouse", "VARMILO FHG03", "VARMILO FHG03"},
+		{"other", "VARMILO FIG04X", "VARMILO FIG04X"},
+	} {
+		t.Run(tc.source+tc.label, func(t *testing.T) {
+			h := newHarness(t)
+			_, token := h.player()
+			body := trial("foot", tc.source, []float64{200, 202, 203}, 0)
+			body["device_label"] = tc.label
+			rec, out := h.submit(token, body)
+			if rec.Code != 201 || out["reaction_crown_source"] != tc.source {
+				t.Fatalf("%d %v", rec.Code, out)
+			}
+			for _, board := range []string{tc.source, "all"} {
+				rows := h.board("?source=" + board)
+				if len(rows) != 1 || rows[0]["source"] != tc.source || rows[0]["device_label"] != tc.want {
+					t.Fatalf("%s: %v", board, rows)
+				}
+			}
+		})
+	}
+}
