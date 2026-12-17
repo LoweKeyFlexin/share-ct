@@ -114,6 +114,16 @@ func Validate(req *SubmitRequest) (TrialScore, string) {
 	req.AppBuild = strings.TrimSpace(req.AppBuild)
 	req.DeviceModel = strings.TrimSpace(req.DeviceModel)
 	req.DeviceLabel = strings.TrimSpace(req.DeviceLabel)
+	// Only expand exact hardware names for clients that already chose Other.
+	// A composite device name alone never changes the board or crown.
+	if req.Source == sourceOther {
+		for _, model := range []string{"FHG03", "FFG04", "FIG04"} {
+			if strings.EqualFold(req.DeviceLabel, "VARMILO "+model) {
+				req.DeviceLabel = "Varmilo " + model + " Foot Controller"
+				break
+			}
+		}
+	}
 	switch {
 	case req.ClientID == "" || len(req.ClientID) > maxClientIDLen:
 		return TrialScore{}, "client_id"
