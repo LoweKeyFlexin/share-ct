@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/LoweKeyFlexin/share-ct/internal/players"
@@ -356,7 +357,7 @@ func (s *Store) Recent(ctx context.Context, source string, limit int) ([]Entry, 
 		// standing, so TierNameForRow must never be called with it — that would paint
 		// LEGEND on the three newest submissions whatever their times (the app's #6447).
 		e.Tier = TierName(e.BestMs)
-		e.DeviceLabel = label.String
+		e.DeviceLabel = displayDeviceLabel(e.Source, label.String)
 		e.CreatedAt = time.Unix(created, 0).UTC().Format(time.RFC3339)
 		e.AttemptsMs = []float64{}
 		if attempts != "" {
@@ -415,7 +416,7 @@ func (s *Store) Board(ctx context.Context, source, window, sort string, limit in
 		// the single place that word is chosen.
 		e.DisplayName = players.Display(e.DisplayName)
 		e.Tier = TierNameForRow(e.BestMs, e.Rank)
-		e.DeviceLabel = label.String
+		e.DeviceLabel = displayDeviceLabel(e.Source, label.String)
 		e.CreatedAt = time.Unix(created, 0).UTC().Format(time.RFC3339)
 		// attempts_ms is stored as the JSON array the client sent and the score was
 		// recomputed from. A row whose attempts cannot be parsed still ranks - the score
@@ -516,4 +517,12 @@ func (s *Store) eachRow(ctx context.Context, q string, args []any, fn func(*sql.
 		}
 	}
 	return rows.Err()
+}
+
+// Older iOS builds used the CoreMIDI USB name. Keep submitted rows intact.
+func displayDeviceLabel(source, label string) string {
+	if source == sourceOther && (strings.EqualFold(label, "DONNER N25 · MIDI") || strings.EqualFold(label, "DONNER N-25 · MIDI")) {
+		return "Donner N-25 Mini MIDI Keyboard"
+	}
+	return label
 }
