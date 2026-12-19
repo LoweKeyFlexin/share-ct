@@ -96,3 +96,39 @@ func TestFootControllerLabelsRespectSubmittedBoard(t *testing.T) {
 		})
 	}
 }
+
+func TestDonnerLegacyLabelOnOther(t *testing.T) {
+	h := newHarness(t)
+	id, token := h.player()
+	body := trial("donner", "other", []float64{200, 210, 220}, 0)
+	body["device_label"] = "DONNER N25 · MIDI"
+	rec, out := h.submit(token, body)
+	if rec.Code != 201 || out["reaction_crown_source"] != "other" {
+		t.Fatal(rec.Code, out)
+	}
+	for _, src := range []string{"other", "all"} {
+		board := h.board("?source=" + src)
+		q := "?source=" + src
+		if src == "all" {
+			q = ""
+		}
+		recent, _ := h.recent(q)
+		for _, rows := range [][]map[string]any{board, recent} {
+			if len(rows) != 1 || rows[0]["device_label"] != "Donner N-25 Mini MIDI Keyboard" || rows[0]["source"] != "other" {
+				t.Fatal(rows)
+			}
+		}
+	}
+	var stored string
+	if err := h.db.DB().QueryRow("SELECT device_label FROM submissions WHERE player_id=?", id).Scan(&stored); err != nil || stored != "DONNER N25 · MIDI" {
+		t.Fatal(stored, err)
+	}
+	for _, label := range []string{"Apple Pencil", "Varmilo FHG03 Foot Controller", "DONNER N25X · MIDI", "Donner N-25 Mini MIDI Keyboard", "Other · MIDI"} {
+		if displayDeviceLabel("other", label) != label {
+			t.Fatal(label)
+		}
+	}
+	if displayDeviceLabel("keyboard", "DONNER N25 · MIDI") != "DONNER N25 · MIDI" {
+		t.Fatal("changed keyboard")
+	}
+}
