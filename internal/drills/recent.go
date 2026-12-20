@@ -79,7 +79,7 @@ func (m *Module) readRecentSince(ctx context.Context, drill, player string, limi
 	}
 	board.Sort = "recent"
 	board.Entries = []Entry{}
-	rows, err := m.db.QueryContext(ctx, `SELECT p.id,p.player_ref,p.display_name,r.client_id,r.score,r.source,r.platform,r.device_label,r.created_at,p.avatar
+	rows, err := m.db.QueryContext(ctx, `SELECT p.id,p.player_ref,p.display_name,r.client_id,r.score,r.source,r.platform,r.device_label,r.created_at,COALESCE(p.avatar_complete,p.avatar)
  FROM drill_runs r JOIN players p ON p.id=r.player_id WHERE r.drill_id=? AND r.created_at>=?
  ORDER BY r.created_at DESC,r.id DESC LIMIT ?`, drill, max(since, m.now().Add(-RunRetention).Unix()), limit)
 	if err != nil {
