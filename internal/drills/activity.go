@@ -3,6 +3,7 @@ package drills
 import (
 	"context"
 	"database/sql"
+	"github.com/LoweKeyFlexin/share-ct/internal/namefilter"
 	"github.com/LoweKeyFlexin/share-ct/internal/players"
 	"time"
 )
@@ -51,6 +52,7 @@ func (m *Module) RecentActivity(ctx context.Context, limit int, includeMinusOnBl
 		}
 		e.PlayerShort = players.Short(player)
 		e.DisplayName = players.Display(e.DisplayName)
+		e.DeviceLabel = namefilter.DisplayDevice(e.DeviceLabel)
 		e.CreatedAt = time.Unix(stamp, 0).UTC().Format(time.RFC3339)
 		e.Avatar = players.StoredAvatar(avatar)
 		e.RunRef = publicRunRef(e.PlayerRef, client)

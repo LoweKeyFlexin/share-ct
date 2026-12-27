@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/LoweKeyFlexin/share-ct/internal/httpx"
+	"github.com/LoweKeyFlexin/share-ct/internal/namefilter"
 	"github.com/LoweKeyFlexin/share-ct/internal/players"
 	"github.com/LoweKeyFlexin/share-ct/internal/ratelimit"
 )
@@ -340,6 +341,7 @@ func (m *Module) readSince(ctx context.Context, drill, player string, limit int,
 		}
 		e.Avatar = players.StoredAvatar(avatar)
 		e.DisplayName = players.Display(e.DisplayName)
+		e.DeviceLabel = namefilter.DisplayDevice(e.DeviceLabel)
 		e.PlayerShort = players.Short(pid)
 		e.CreatedAt = time.Unix(stamp, 0).UTC().Format(time.RFC3339)
 		if e.Rank <= limit {
