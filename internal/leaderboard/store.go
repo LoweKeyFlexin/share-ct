@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/LoweKeyFlexin/share-ct/internal/namefilter"
 	"github.com/LoweKeyFlexin/share-ct/internal/players"
 )
 
@@ -524,5 +525,5 @@ func displayDeviceLabel(source, label string) string {
 	if source == sourceOther && (strings.EqualFold(label, "DONNER N25 · MIDI") || strings.EqualFold(label, "DONNER N-25 · MIDI")) {
 		return "Donner N-25 Mini MIDI Keyboard"
 	}
-	return label
+	return namefilter.DisplayDevice(label)
 }

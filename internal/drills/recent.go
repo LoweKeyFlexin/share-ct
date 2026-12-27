@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"github.com/LoweKeyFlexin/share-ct/internal/namefilter"
 	"github.com/LoweKeyFlexin/share-ct/internal/players"
 	"log/slog"
 	"time"
@@ -97,6 +98,7 @@ func (m *Module) readRecentSince(ctx context.Context, drill, player string, limi
 		entry.Avatar = players.StoredAvatar(avatar)
 		entry.PlayerShort = players.Short(playerID)
 		entry.DisplayName = players.Display(entry.DisplayName)
+		entry.DeviceLabel = namefilter.DisplayDevice(entry.DeviceLabel)
 		entry.CreatedAt = time.Unix(stamp, 0).UTC().Format(time.RFC3339)
 		entry.RunRef = publicRunRef(entry.PlayerRef, clientID)
 		board.Entries = append(board.Entries, entry)

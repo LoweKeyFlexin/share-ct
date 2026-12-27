@@ -9,6 +9,7 @@ import (
 	"errors"
 	"time"
 
+	"github.com/LoweKeyFlexin/share-ct/internal/namefilter"
 	"github.com/LoweKeyFlexin/share-ct/internal/players"
 )
 
@@ -221,6 +222,7 @@ func (m *Module) readArcade(ctx context.Context, drill, player string, limit int
 		}
 		a.ConsistencyBonus, a.TimeBonus = a.bonuses()
 		e.Avatar = players.StoredAvatar(avatar)
+		e.DeviceLabel = namefilter.DisplayDevice(e.DeviceLabel)
 		e.PlayerShort, e.DisplayName, e.CreatedAt = players.Short(pid), players.Display(e.DisplayName), time.Unix(stamp, 0).UTC().Format(time.RFC3339)
 		if recent {
 			e.RunRef = publicRunRef(e.PlayerRef, "arcade\x00"+client)
